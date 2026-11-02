@@ -82,7 +82,7 @@ function NotifyPrompt() {
 
 const rupees = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
-/** This month's spending, and the way to add an expense — for the administrator. */
+/** This month's spending, and the way to add an expense. */
 function ExpensesList() {
   const month = new Date().toISOString().slice(0, 7);
   const [spent, setSpent] = useState<{ n: number; total: number } | null>(null);
@@ -106,7 +106,7 @@ function ExpensesList() {
  * greeting and the day's three figures, then the work as chat-style lists — overdue first,
  * then today, meetings, tasks, hot leads and challenges.
  */
-export function SalesPhoneHome({ data, name, can, isAdmin = false }: { data: SalesDashboard; name: string; can: (p: string) => boolean; isAdmin?: boolean }) {
+export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name: string; can: (p: string) => boolean }) {
   const s = data.summary;
   const firstName = name.split(" ")[0];
   const callable = can("sales.calls.create");
@@ -181,7 +181,7 @@ export function SalesPhoneHome({ data, name, can, isAdmin = false }: { data: Sal
         </List>
       )}
 
-      {isAdmin && <ExpensesList />}
+      <ExpensesList />
 
       {data.hot_leads.length > 0 && (
         <List title="Hot leads" right={<Link to="/sales/leads?temperature=hot" className="text-xs font-semibold text-primary">View all</Link>}>

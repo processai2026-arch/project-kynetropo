@@ -82,8 +82,8 @@ export default function SalesMore() {
       { to: "/sales/mentions", label: "Mentioned", sub: "Where someone named you", icon: AtSign, tone: "sky" as const, show: can("sales.comments.view"), badge: unreadMentions },
       { to: "/sales/assistant", label: "AI Assistant", sub: "Ask about your pipeline", icon: Sparkles, tone: "violet" as const, show: can("sales.dashboard.view") },
       { to: "/sales/activity", label: "Team activity", sub: "What everyone did", icon: History, tone: "muted" as const, show: can("sales.dashboard.view") },
-      // The company's spending: for the people who run it, not the whole sales team.
-      { to: "/sales/expenses", label: "Expenses", sub: "Add and see what was spent, month by month", icon: Receipt, tone: "danger" as const, show: isSalesAdmin },
+      // The company's spending: everyone who can open Finance on the computer can here too.
+      { to: "/sales/expenses", label: "Expenses", sub: "Add and see what was spent, month by month", icon: Receipt, tone: "danger" as const, show: true },
     ].filter((i) => i.show);
     const pushOn = push.state === "on";
     return (
