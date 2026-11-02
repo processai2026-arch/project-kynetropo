@@ -170,6 +170,7 @@ export function routeTitle(pathname: string): string {
   if (pitch) return `Pitch ${decodeURIComponent(pitch[1])}`;
   if (path === "/finance/expenses/new") return "New expense";
   if (path === "/sales/expenses") return "Expenses";
+  if (path === "/sales/profit-loss") return "Profit & Loss";
   if (path === "/sales/expenses/new") return "New expense";
   if (path === "/amc/new") return "New AMC";
   const amcEdit = path.match(/^\/amc\/([^/]+)\/edit$/);

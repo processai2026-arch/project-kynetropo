@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { IndianRupee, RefreshCcw, Scale, TrendingDown } from "lucide-react";
-import { toast } from "sonner";
+import { IndianRupee, Receipt, RefreshCcw, Scale, TrendingDown } from "lucide-react";
 import { RecordListPage } from "@/components/RecordListPage";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -9,11 +8,12 @@ import { StatCard } from "@/components/StatCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { opsFinanceApi } from "@/lib/api/ops";
+import { SalesLayout } from "@/components/sales/SalesLayout";
+import { Avatar, Chips, List, Loading, Row, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
 import { rowOpenProps, ROW_OPEN_CLASS } from "@/lib/rowNav";
 import { cn } from "@/lib/utils";
-import type { OpsExpense, OpsOtherIncome, OpsPayment } from "@/types/ops";
 import { categoryLabel, monthLabel } from "./components/ExpenseBits";
+import { money as fmt, moneyByMonth, PhoneMoneyCards, totalOf, useMoney } from "./components/MoneyBits";
 
 /*
  * Profit & loss: money in (project payments, AMC, other income) less money out
@@ -22,7 +22,6 @@ import { categoryLabel, monthLabel } from "./components/ExpenseBits";
  */
 
 const ALL = "all";
-const fmt = (n: number) => (n < 0 ? "−₹" : "₹") + Math.abs(Math.round(n)).toLocaleString("en-IN");
 const Th = ({ children, right }: { children: React.ReactNode; right?: boolean }) => (
   <th className={cn("py-3 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap", right ? "text-right" : "text-left")}>{children}</th>
 );
@@ -35,28 +34,8 @@ const profitClass = (n: number) => (n >= 0 ? "text-emerald-700" : "text-red-600"
 const fyOf = (date: string) => { const y = Number(date.slice(0, 4)); return Number(date.slice(5, 7)) >= 4 ? y : y - 1; };
 const fyLabel = (y: number) => `FY ${y}–${String(y + 1).slice(2)}`;
 
-interface Month { month: string; project: number; amc: number; other: number; income: number; spent: number; profit: number }
-
-function useMoney() {
-  const [payments, setPayments] = useState<OpsPayment[]>([]);
-  const [expenses, setExpenses] = useState<OpsExpense[]>([]);
-  const [other, setOther] = useState<OpsOtherIncome[]>([]);
-  const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [p, e, o] = await Promise.all([opsFinanceApi.payments(), opsFinanceApi.expenses(), opsFinanceApi.otherIncome()]);
-      setPayments(p.data ?? []);
-      setExpenses(e.data ?? []);
-      setOther(o.data ?? []);
-    } catch { toast.error("Could not load the money"); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-  return { payments, expenses, other, loading };
-}
-
 export default function ProfitLoss() {
+  const phone = usePhoneApp();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // "all", a financial year ("fy2026") or a month ("2026-10").
@@ -67,34 +46,11 @@ export default function ProfitLoss() {
   const inPeriod = useCallback((date: string) =>
     period === ALL || (period.startsWith("fy") ? fyOf(date) === Number(period.slice(2)) : date.startsWith(period)), [period]);
 
-  const allMonths = useMemo(() => {
-    const m = new Map<string, Month>();
-    const at = (k: string) => m.get(k) ?? { month: k, project: 0, amc: 0, other: 0, income: 0, spent: 0, profit: 0 };
-    for (const p of payments) {
-      const v = at(p.payment_date.slice(0, 7));
-      if (p.type === "amc") v.amc += Number(p.amount); else v.project += Number(p.amount);
-      m.set(v.month, v);
-    }
-    for (const o of other) {
-      const v = at(o.date.slice(0, 7));
-      v.other += Number(o.amount);
-      m.set(v.month, v);
-    }
-    for (const e of expenses) {
-      const v = at(e.date.slice(0, 7));
-      v.spent += Number(e.amount);
-      m.set(v.month, v);
-    }
-    return [...m.values()]
-      .map((v) => ({ ...v, income: v.project + v.amc + v.other, profit: v.project + v.amc + v.other - v.spent }))
-      .sort((a, b) => b.month.localeCompare(a.month));
-  }, [payments, expenses, other]);
+  const allMonths = useMemo(() => moneyByMonth(payments, expenses, other), [payments, expenses, other]);
 
   const years = useMemo(() => [...new Set(allMonths.map((m) => fyOf(`${m.month}-01`)))].sort((a, b) => b - a), [allMonths]);
   const months = useMemo(() => allMonths.filter((m) => inPeriod(`${m.month}-01`)), [allMonths, inPeriod]);
-  const t = useMemo(() => months.reduce(
-    (s, m) => ({ project: s.project + m.project, amc: s.amc + m.amc, other: s.other + m.other, income: s.income + m.income, spent: s.spent + m.spent, profit: s.profit + m.profit }),
-    { project: 0, amc: 0, other: 0, income: 0, spent: 0, profit: 0 }), [months]);
+  const t = useMemo(() => totalOf(months), [months]);
 
   // Running profit, oldest month first, so each row shows where the business stood.
   const running = useMemo(() => {
@@ -122,6 +78,47 @@ export default function ProfitLoss() {
 
   const periodLabel = period === ALL ? "All time" : period.startsWith("fy") ? fyLabel(Number(period.slice(2))) : monthLabel(period);
   const margin = t.income > 0 ? Math.round((t.profit / t.income) * 100) : null;
+
+  if (phone) {
+    // The phone: the three cards, then month by month; a month opens on its own.
+    const isMonth = /^\d{4}-\d{2}$/.test(period);
+    return (
+      <SalesLayout>
+        <TopBar title="Profit & Loss" sub={periodLabel} back="/sales/more" />
+        <Chips value={isMonth ? period : ALL} onChange={setPeriod}
+          options={[{ value: ALL, label: "All time" }, ...allMonths.map((m) => ({ value: m.month, label: monthLabel(m.month, true) }))]} />
+        {loading ? <Loading /> : (
+          <div className="space-y-4">
+            <PhoneMoneyCards income={t.income} spent={t.spent} />
+            <p className="px-1 text-xs text-muted-foreground">
+              In: projects {fmt(t.project)} · AMC {fmt(t.amc)} · other {fmt(t.other)}
+              {margin !== null && <> · {margin}% kept</>}
+            </p>
+            {!isMonth && (
+              <List title="Month by month">
+                {months.map((m) => (
+                  <Row key={m.month} onClick={() => setPeriod(m.month)} avatar={<Avatar icon={Scale} tone={m.profit >= 0 ? "success" : "danger"} />}
+                    title={monthLabel(m.month)}
+                    meta={<span className={cn("font-semibold", profitClass(m.profit))}>{fmt(m.profit)}</span>}
+                    sub={`In ${fmt(m.income)} · Out ${fmt(m.spent)}`} />
+                ))}
+              </List>
+            )}
+            {byCategory.length > 0 && (
+              <List title="Where the money went">
+                {byCategory.slice(0, 8).map(([c, amt]) => (
+                  <Row key={c} to={`/sales/expenses?category=${encodeURIComponent(c)}${isMonth ? `&month=${period}` : ""}`}
+                    avatar={<Avatar icon={Receipt} tone="danger" />} title={categoryLabel(c)}
+                    meta={<span className="font-semibold text-red-600">{fmt(amt)}</span>}
+                    sub={`${t.spent > 0 ? Math.round((amt / t.spent) * 100) : 0}% of expenses`} />
+                ))}
+              </List>
+            )}
+          </div>
+        )}
+      </SalesLayout>
+    );
+  }
 
   return (
     <RecordListPage>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AtSign, Bell, Receipt, CalendarDays, ChevronRight, ClipboardList, Download, History, LogOut, Phone, Settings, ShieldCheck, Sparkles, Trophy, User, UserCheck } from "lucide-react";
+import { AtSign, Bell, Receipt, Scale, CalendarDays, ChevronRight, ClipboardList, Download, History, LogOut, Phone, Settings, ShieldCheck, Sparkles, Trophy, User, UserCheck } from "lucide-react";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { RecordListPage } from "@/components/RecordListPage";
 import { PageHeader } from "@/components/PageHeader";
@@ -84,6 +84,7 @@ export default function SalesMore() {
       { to: "/sales/activity", label: "Team activity", sub: "What everyone did", icon: History, tone: "muted" as const, show: can("sales.dashboard.view") },
       // The company's spending: everyone who can open Finance on the computer can here too.
       { to: "/sales/expenses", label: "Expenses", sub: "Add and see what was spent, month by month", icon: Receipt, tone: "danger" as const, show: true },
+      { to: "/sales/profit-loss", label: "Profit & Loss", sub: "Income, expenses and balance, month by month", icon: Scale, tone: "success" as const, show: true },
     ].filter((i) => i.show);
     const pushOn = push.state === "on";
     return (

@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Bell, CalendarCheck, CalendarDays, ClipboardList, Clock, Flame, Phone, Plus, Receipt, Trophy } from "lucide-react";
@@ -7,7 +7,7 @@ import { ViewAsSwitcher } from "@/components/sales/ViewAsSwitcher";
 import { Avatar, Count, Empty, HeroAvatar, HeroBar, List, Pill, Row, greeting, shortDate, type Tone } from "@/components/phone/PhoneKit";
 import { humanise } from "@/components/sales/SalesBits";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
-import { opsFinanceApi } from "@/lib/api/ops";
+import { moneyByMonth, PhoneMoneyCards, totalOf, useMoney } from "@/pages/finance/components/MoneyBits";
 import type { LeadTemperature, SalesDashboard, SalesFollowup } from "@/types/sales";
 import { cn } from "@/lib/utils";
 
@@ -80,22 +80,20 @@ function NotifyPrompt() {
   );
 }
 
-const rupees = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+const rupees = (n: number) => (n < 0 ? "−₹" : "₹") + Math.abs(Math.round(n)).toLocaleString("en-IN");
 
-/** This month's spending, and the way to add an expense. */
-function ExpensesList() {
-  const month = new Date().toISOString().slice(0, 7);
-  const [spent, setSpent] = useState<{ n: number; total: number } | null>(null);
-  useEffect(() => {
-    opsFinanceApi.expenses({ month })
-      .then((r) => setSpent({ n: r.data.length, total: r.data.reduce((s, e) => s + Number(e.amount), 0) }))
-      .catch(() => setSpent(null));
-  }, [month]);
+/** The company's money: income, expenses and balance to date, this month, and adding an expense. */
+function MoneyList() {
+  const { payments, expenses, other, loading } = useMoney();
+  const months = useMemo(() => moneyByMonth(payments, expenses, other), [payments, expenses, other]);
+  const all = totalOf(months);
+  const now = months.find((m) => m.month === new Date().toISOString().slice(0, 7));
   return (
-    <List title="Expenses" right={<Link to="/sales/expenses" className="text-xs font-semibold text-primary">View all</Link>}>
-      <Row to={`/sales/expenses?month=${month}`} avatar={<Avatar icon={Receipt} tone="danger" />} title="Spent this month"
-        sub={spent ? `${spent.n} expense${spent.n === 1 ? "" : "s"}` : "…"}
-        meta={spent ? <span className="font-semibold text-red-600">{rupees(spent.total)}</span> : undefined} />
+    <List title="Money" right={<Link to="/sales/profit-loss" className="text-xs font-semibold text-primary">Profit &amp; Loss</Link>}>
+      <div className="px-4 py-3"><PhoneMoneyCards income={all.income} spent={all.spent} loading={loading} /></div>
+      <Row to="/sales/profit-loss" avatar={<Avatar icon={Receipt} tone="danger" />} title="This month"
+        sub={loading ? "…" : `In ${rupees(now?.income ?? 0)} · Out ${rupees(now?.spent ?? 0)}`}
+        meta={loading ? undefined : <span className={cn("font-semibold", (now?.profit ?? 0) >= 0 ? "text-emerald-700" : "text-red-600")}>{rupees(now?.profit ?? 0)}</span>} />
       <Row to="/sales/expenses/new" avatar={<Avatar icon={Plus} tone="primary" />} title="Add an expense" sub="Amount, date, time, category and notes" />
     </List>
   );
@@ -181,7 +179,7 @@ export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name
         </List>
       )}
 
-      <ExpensesList />
+      <MoneyList />
 
       {data.hot_leads.length > 0 && (
         <List title="Hot leads" right={<Link to="/sales/leads?temperature=hot" className="text-xs font-semibold text-primary">View all</Link>}>

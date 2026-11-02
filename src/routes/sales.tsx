@@ -23,6 +23,7 @@ const SalesMentions = lazy(() => import("@/pages/sales/SalesMentions"));
 const Expenses = lazy(() => import("@/pages/finance/Expenses"));
 const ExpenseDetail = lazy(() => import("@/pages/finance/ExpenseDetail"));
 const ExpenseForm = lazy(() => import("@/pages/finance/ExpenseForm"));
+const ProfitLoss = lazy(() => import("@/pages/finance/ProfitLoss"));
 
 export const routes: RouteDef[] = [
   { path: "/sales", element: SalesDashboard, salesScope: true },
@@ -52,4 +53,5 @@ export const routes: RouteDef[] = [
   { path: "/sales/expenses/new", element: ExpenseForm },
   { path: "/sales/expenses/:id", element: ExpenseDetail },
   { path: "/sales/expenses/:id/edit", element: ExpenseForm },
+  { path: "/sales/profit-loss", element: ProfitLoss },
 ];
