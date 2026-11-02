@@ -133,7 +133,7 @@ function Section({
 export default function SalesDashboard() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { me, can, loading: accessLoading, hasNoAccess } = useSalesAccess();
+  const { me, can, isSalesAdmin, loading: accessLoading, hasNoAccess } = useSalesAccess();
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +214,7 @@ export default function SalesDashboard() {
     return (
       <SalesLayout>
         <div className="space-y-5">
-          <SalesPhoneHome data={data} name={me?.name ?? ""} can={can} />
+          <SalesPhoneHome data={data} name={me?.name ?? ""} can={can} isAdmin={isSalesAdmin} />
         </div>
       </SalesLayout>
     );

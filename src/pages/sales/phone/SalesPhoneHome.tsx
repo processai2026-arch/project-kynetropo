@@ -1,9 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, CalendarDays, ClipboardList, Clock, Flame, Phone, Trophy } from "lucide-react";
+import { toast } from "sonner";
+import { Bell, CalendarCheck, CalendarDays, ClipboardList, Clock, Flame, Phone, Plus, Receipt, Trophy } from "lucide-react";
 import { ViewAsSwitcher } from "@/components/sales/ViewAsSwitcher";
 import { Avatar, Count, Empty, HeroAvatar, HeroBar, List, Pill, Row, greeting, shortDate, type Tone } from "@/components/phone/PhoneKit";
 import { humanise } from "@/components/sales/SalesBits";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { opsFinanceApi } from "@/lib/api/ops";
 import type { LeadTemperature, SalesDashboard, SalesFollowup } from "@/types/sales";
 import { cn } from "@/lib/utils";
 
@@ -49,11 +53,60 @@ export function FollowupRow({ item, overdue, canCall }: { item: SalesFollowup; o
 }
 
 /**
+ * Asks once, on Home, for notifications while they are off: without them the
+ * follow-up reminders have nowhere to go. Blocked ones say where to unblock.
+ */
+function NotifyPrompt() {
+  const push = usePushNotifications();
+  if (push.state !== "off" && push.state !== "denied") return null;
+  const blocked = push.state === "denied";
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Bell className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-foreground">{blocked ? "Notifications are blocked" : "Get follow-up reminders"}</p>
+        <p className="text-xs text-muted-foreground">
+          {blocked ? "Allow them in the phone's settings for this app, then reopen it." : "A notification before each follow-up, task and meeting, and the day's list at 9am."}
+        </p>
+      </div>
+      {!blocked && (
+        <button type="button" disabled={push.busy}
+          onClick={async () => { const s = await push.enable(); if (s === "on") toast.success("Reminders are on"); else if (s === "denied") toast.error("Notifications were blocked"); }}
+          className="h-9 shrink-0 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground active:opacity-80 disabled:opacity-60">
+          Turn on
+        </button>
+      )}
+    </div>
+  );
+}
+
+const rupees = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+/** This month's spending, and the way to add an expense — for the administrator. */
+function ExpensesList() {
+  const month = new Date().toISOString().slice(0, 7);
+  const [spent, setSpent] = useState<{ n: number; total: number } | null>(null);
+  useEffect(() => {
+    opsFinanceApi.expenses({ month })
+      .then((r) => setSpent({ n: r.data.length, total: r.data.reduce((s, e) => s + Number(e.amount), 0) }))
+      .catch(() => setSpent(null));
+  }, [month]);
+  return (
+    <List title="Expenses" right={<Link to="/sales/expenses" className="text-xs font-semibold text-primary">View all</Link>}>
+      <Row to={`/sales/expenses?month=${month}`} avatar={<Avatar icon={Receipt} tone="danger" />} title="Spent this month"
+        sub={spent ? `${spent.n} expense${spent.n === 1 ? "" : "s"}` : "…"}
+        meta={spent ? <span className="font-semibold text-red-600">{rupees(spent.total)}</span> : undefined} />
+      <Row to="/sales/expenses/new" avatar={<Avatar icon={Plus} tone="primary" />} title="Add an expense" sub="Amount, date, time, category and notes" />
+    </List>
+  );
+}
+
+/**
  * Sales Home on a phone (Diamond Fencing's phone design): the coloured header with the
  * greeting and the day's three figures, then the work as chat-style lists — overdue first,
  * then today, meetings, tasks, hot leads and challenges.
  */
-export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name: string; can: (p: string) => boolean }) {
+export function SalesPhoneHome({ data, name, can, isAdmin = false }: { data: SalesDashboard; name: string; can: (p: string) => boolean; isAdmin?: boolean }) {
   const s = data.summary;
   const firstName = name.split(" ")[0];
   const callable = can("sales.calls.create");
@@ -78,6 +131,8 @@ export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name
           <ViewAsSwitcher />
         </div>
       </HeroBar>
+
+      <NotifyPrompt />
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 eco-noscrollbar">
         {([["hot", s.hot, Flame], ["warm", s.warm, null], ["cold", s.cold, null]] as const).map(([t, n]) => (
@@ -125,6 +180,8 @@ export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name
           ))}
         </List>
       )}
+
+      {isAdmin && <ExpensesList />}
 
       {data.hot_leads.length > 0 && (
         <List title="Hot leads" right={<Link to="/sales/leads?temperature=hot" className="text-xs font-semibold text-primary">View all</Link>}>
