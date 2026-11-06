@@ -24,6 +24,7 @@ import type { FollowupBucket, SalesFollowup } from "@/types/sales";
 import { cn } from "@/lib/utils";
 import { Avatar, Chips, Empty, HeroAvatar, HeroBar, List, Loading, Pill, Row, usePhoneApp } from "@/components/phone/PhoneKit";
 import { TempPill, dueAt } from "./phone/SalesPhoneHome";
+import { dateAhead } from "@/components/sales/FollowupBits";
 
 const BUCKETS: { key: FollowupBucket; label: string }[] = [
   { key: "today", label: "Today" },
@@ -40,7 +41,8 @@ const BUCKETS: { key: FollowupBucket; label: string }[] = [
  */
 function belongsToBucket(f: SalesFollowup, bucket: FollowupBucket): boolean {
   if (f.status !== "pending") return bucket === "completed";
-  const today = new Date().toISOString().slice(0, 10);
+  // The phone's own date: toISOString() is UTC, a day behind before 5:30am in India.
+  const today = dateAhead();
   if (bucket === "today") return f.due_date === today;
   if (bucket === "overdue") return f.due_date < today;
   if (bucket === "upcoming") return f.due_date > today;
@@ -171,6 +173,7 @@ export default function SalesFollowUps() {
         followup={completing}
         onClose={() => setCompleting(null)}
         onCompleted={() => void load()}
+        onCloseInstead={can("sales.followups.complete") ? setClosing : undefined}
       />
 
       <FollowupCloseDialog
@@ -207,23 +210,30 @@ export default function SalesFollowUps() {
                         meta={<span className={cn(bucket === "overdue" && "font-medium text-destructive")}>{dueAt(f)}</span>}
                         sub={f.status === "completed" ? (f.outcome_notes || humanise(f.outcome) || "Completed")
                           : f.status === "cancelled" ? (f.outcome_notes || "Closed")
-                          : (f.purpose || f.lead_contact_person || "")}
+                          : [f.purpose || f.lead_contact_person, f.assigned_to && f.assigned_to !== me?.user_id ? f.assigned_to_name : null].filter(Boolean).join(" · ")}
                         end={f.status === "completed" ? <OutcomeBadge value={f.outcome} />
                           : f.status === "cancelled" ? <Pill icon={XCircle}>Closed</Pill>
                           : <TempPill value={f.lead_temperature} />} />
                     </div>
                     {pending && (
-                      <div className="mr-3 flex shrink-0 gap-2">
+                      <div className="mr-2 flex shrink-0 gap-1">
                         {can("sales.calls.create") && f.lead_id && (
                           <button type="button" aria-label={`Log a call with ${name}`} onClick={() => setCallingOn(f)}
-                            className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary active:bg-primary/20">
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary active:bg-primary/20">
                             <Phone className="h-5 w-5" />
                           </button>
                         )}
                         {can("sales.followups.complete") && (
                           <button type="button" aria-label={`Complete the follow-up with ${name}`} onClick={() => setCompleting(f)}
-                            className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 active:bg-emerald-500/20">
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 active:bg-emerald-500/20">
                             <CheckCircle2 className="h-5 w-5" />
+                          </button>
+                        )}
+                        {/* Close one that is no longer needed, straight from the list. */}
+                        {can("sales.followups.complete") && (
+                          <button type="button" aria-label={`Close the follow-up with ${name}`} onClick={() => setClosing(f)}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground active:bg-muted/70">
+                            <XCircle className="h-5 w-5" />
                           </button>
                         )}
                       </div>

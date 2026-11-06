@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Building2, List, Mail, Megaphone, Phone, StickyNote, UserPlus, UserRound, Workflow } from "lucide-react";
+import { Building2, CalendarClock, List, Mail, Megaphone, Phone, StickyNote, UserPlus, UserRound, Workflow } from "lucide-react";
 import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/RecordFormPage";
 import { Field } from "@/components/Field";
 import { SavingButton } from "@/components/SavingButton";
@@ -17,6 +17,7 @@ import { SourceSelect, humanise } from "@/components/sales/SalesBits";
 import { salesLeadsApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { useTeamMembers, namesakeHint } from "@/hooks/useTeamMembers";
+import { PersonSelect, QuickDates, dateAhead } from "@/components/sales/FollowupBits";
 import type { LeadStatus, LeadTemperature, SalesLead } from "@/types/sales";
 
 /**
@@ -54,6 +55,11 @@ const EMPTY = {
   acquired_on: "",
   current_software: "",
   switch_reason: "",
+  // The first follow-up, booked with a new lead.
+  followup_date: "",
+  followup_time: "",
+  followup_purpose: "",
+  followup_assigned_to: "",
 };
 
 /** A white block of the phone form, with its heading. */
@@ -100,6 +106,7 @@ export default function SalesLeadForm() {
         acquired_on: l.acquired_on ?? "",
         current_software: l.current_software ?? "",
         switch_reason: l.switch_reason ?? "",
+        followup_date: "", followup_time: "", followup_purpose: "", followup_assigned_to: "",
       });
     }).catch((e) => toast.error(e instanceof Error ? e.message : "Could not load the lead"))
       .finally(() => setLoading(false));
@@ -141,6 +148,12 @@ export default function SalesLeadForm() {
       // Only what is the user's to change: the server enforces the same rules.
       if (editingId && !lockedStage) body.status = form.status;
       if (canAssign && (editingId || form.assigned_to)) body.assigned_to = form.assigned_to ? Number(form.assigned_to) : null;
+      if (!editingId && form.followup_date) {
+        body.followup_date = form.followup_date;
+        body.followup_time = form.followup_time || undefined;
+        body.followup_purpose = form.followup_purpose.trim();
+        if (form.followup_assigned_to) body.followup_assigned_to = Number(form.followup_assigned_to);
+      }
       const saved = editingId ? await salesLeadsApi.update(editingId, body) : await salesLeadsApi.create(body);
       toast.success(editingId ? "Lead updated" : `Lead ${saved.lead_code ?? ""} added`);
       navigate(`/sales/leads/${saved.id}`, { replace: true });
@@ -239,6 +252,34 @@ export default function SalesLeadForm() {
     </div>
   );
 
+  // Only on a new lead: one person adds it, and can give the first follow-up to another.
+  const canFollowUp = !editingId && can("sales.followups.create");
+  const ownerName = form.assigned_to ? people.find((p) => String(p.user_id) === form.assigned_to)?.name : null;
+  const firstFollowup = canFollowUp ? (
+    <div className="grid grid-cols-1 gap-4">
+      <QuickDates value={form.followup_date} onChange={(d) => set("followup_date", form.followup_date === d ? "" : d)} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Date" htmlFor="lead-fu-date">
+          <Input id="lead-fu-date" type="date" min={dateAhead()} value={form.followup_date} onChange={(e) => set("followup_date", e.target.value)} />
+        </Field>
+        <Field label="Time" htmlFor="lead-fu-time">
+          <Input id="lead-fu-time" type="time" value={form.followup_time} onChange={(e) => set("followup_time", e.target.value)} />
+        </Field>
+      </div>
+      {form.followup_date && (
+        <>
+          <Field label="What to do" htmlFor="lead-fu-purpose">
+            <Input id="lead-fu-purpose" placeholder="Call to understand the requirement…" maxLength={200} value={form.followup_purpose} onChange={(e) => set("followup_purpose", e.target.value)} />
+          </Field>
+          <Field label="Who does the follow-up" htmlFor="lead-fu-by" hint="Can be someone other than the lead's owner — they are told">
+            <PersonSelect id="lead-fu-by" value={form.followup_assigned_to} onChange={(v) => set("followup_assigned_to", v)}
+              fallbackLabel={ownerName ? `${ownerName} (lead owner)` : "Lead owner"} />
+          </Field>
+        </>
+      )}
+    </div>
+  ) : null;
+
   const title = editingId ? "Edit lead" : "New lead";
   const label = editingId ? "Save changes" : "Add lead";
 
@@ -252,6 +293,7 @@ export default function SalesLeadForm() {
               <PhoneSection title="Who">{who}</PhoneSection>
               <PhoneSection title="Where they came from">{source}</PhoneSection>
               {pipeline && <PhoneSection title="Pipeline">{pipeline}</PhoneSection>}
+              {firstFollowup && <PhoneSection title="First follow-up (optional)">{firstFollowup}</PhoneSection>}
               <PhoneSection title="Why they came to us">{why}</PhoneSection>
               <ActionBar>
                 <SavingButton type="submit" saving={saving} label={label} className="min-h-14 w-full text-base" />
@@ -285,6 +327,7 @@ export default function SalesLeadForm() {
           side={<>
             <FormSectionCard icon={Megaphone} tone="amber" title="Source" description="Where this lead came from">{source}</FormSectionCard>
             {pipeline && <FormSectionCard icon={Workflow} tone="cyan" title="Pipeline" description="Stage and who is handling it">{pipeline}</FormSectionCard>}
+            {firstFollowup && <FormSectionCard icon={CalendarClock} tone="green" title="First follow-up" description="Optional — when, and who calls them">{firstFollowup}</FormSectionCard>}
           </>}
         />
       </RecordFormPage>

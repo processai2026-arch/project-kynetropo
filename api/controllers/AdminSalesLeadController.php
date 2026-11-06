@@ -160,6 +160,27 @@ class AdminSalesLeadController
         }
         SalesActivity::log($id, 'lead_created', 'Lead created', $request->user, $note);
 
+        // The first follow-up, booked with the lead: one person can add the lead
+        // and give its follow-up to another.
+        $fuDate = trim((string)$request->input('followup_date', ''));
+        if ($fuDate !== '') {
+            $d = DateTime::createFromFormat('Y-m-d', $fuDate);
+            $fuTime = trim((string)$request->input('followup_time', ''));
+            if ($d && $d->format('Y-m-d') === $fuDate && SalesPermissions::has($request->user, 'sales.followups.create')) {
+                $fuTime   = preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $fuTime) ? $fuTime : null;
+                $fuBy     = AdminSalesFollowupController::validAssignee($request->input('followup_assigned_to')) ?? $assignedTo;
+                $fuPurpose = mb_substr(trim((string)$request->input('followup_purpose', '')), 0, 200);
+                $fuId = SalesFollowup::create([
+                    'lead_id' => $id, 'due_date' => $fuDate, 'due_time' => $fuTime,
+                    'assigned_to' => $fuBy, 'purpose' => $fuPurpose,
+                ], isset($request->user['user_id']) ? (int)$request->user['user_id'] : null);
+                SalesActivity::log($id, 'followup_created', 'Follow-up scheduled for ' . $fuDate . ($fuTime ? ' ' . $fuTime : ''),
+                    $request->user, $fuPurpose, 'followup', $fuId);
+                SalesLead::refreshSchedule($id);
+                AdminSalesFollowupController::tellAssignee($request, $fuBy, $fuId, $fuDate, $fuTime, $fuPurpose);
+            }
+        }
+
         Response::success(SalesLead::find($id), 'Lead created', 201);
     }
 

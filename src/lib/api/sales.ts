@@ -392,6 +392,8 @@ export const salesFollowupsApi = {
     due_date: string;
     due_time?: string;
     purpose?: string;
+    /** Who does it; left out, the lead's owner (or, for a client, the person booking it). */
+    assigned_to?: number;
   }) =>
     (await apiFetch<Envelope<{ id: number; lead: SalesLead }>>("/admin/sales/followups", {
       method: "POST",
@@ -418,6 +420,8 @@ export const salesFollowupsApi = {
       next_followup_date?: string;
       next_followup_time?: string;
       next_followup_purpose?: string;
+      /** Who does the next one; left out, the same person as this one. */
+      next_assigned_to?: number;
       /** Both are lead edits, and the server refuses them without that permission. */
       mark_lead_lost?: boolean;
       mark_lead_hot?: boolean;

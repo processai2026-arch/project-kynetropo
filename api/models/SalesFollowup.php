@@ -22,6 +22,17 @@ class SalesFollowup
     public const OUTCOMES = ['interested', 'not_interested', 'not_picked_up', 'completed'];
 
     /**
+     * The answers for a customer — a client, or a lead already converted or
+     * onboarding. "Interested?" is the wrong question for someone who has
+     * already bought: what matters is whether they are happy, will pay, need
+     * help, or want more work.
+     */
+    public const CUSTOMER_OUTCOMES = ['all_good', 'payment_promised', 'needs_help', 'more_work', 'not_picked_up'];
+
+    /** A lead in these states is a customer: its follow-ups ask the customer questions. */
+    public const CUSTOMER_LEAD_STATUSES = ['converted', 'onboarding'];
+
+    /**
      * The same fact in the vocabulary the lead's "last outcome" already speaks,
      * so a follow-up and a call read alike on the lead. 'completed' says
      * nothing new about where the lead stands, so it leaves it alone.
@@ -142,11 +153,26 @@ class SalesFollowup
         );
     }
 
+    /** Whether a follow-up is about a customer rather than a lead still being chased. */
+    public static function isCustomer(array $row): bool
+    {
+        if (!empty($row['client_id'])) {
+            return true;
+        }
+        $status = $row['lead_status'] ?? null;
+        if ($status === null && !empty($row['lead_id'])) {
+            $lead   = Database::fetch('SELECT status FROM sales_leads WHERE id = ? AND tenant_id = ? LIMIT 1', [(int)$row['lead_id'], Database::tenantId()]);
+            $status = $lead['status'] ?? null;
+        }
+        return in_array((string)$status, self::CUSTOMER_LEAD_STATUSES, true);
+    }
+
     public static function forLead(int $leadId): array
     {
         $rows = Database::fetchAll(
-            'SELECT f.*, u.name AS assigned_to_name
+            'SELECT f.*, u.name AS assigned_to_name, l.status AS lead_status
                FROM sales_followups f
+               LEFT JOIN sales_leads l ON l.id = f.lead_id AND l.tenant_id = f.tenant_id
                LEFT JOIN users u ON u.user_id = f.assigned_to
               WHERE f.tenant_id = ? AND f.lead_id = ?
               ORDER BY f.due_date DESC, (f.due_time IS NULL), f.due_time DESC, f.id DESC',
@@ -225,7 +251,7 @@ class SalesFollowup
                         AND sc.entity_id = f.id AND sc.deleted_at IS NULL) AS comment_count,
                     l.name AS lead_name, l.company AS lead_company, l.phone AS lead_phone,
                     l.contact_person AS lead_contact_person, l.temperature AS lead_temperature,
-                    l.last_outcome AS lead_last_outcome,
+                    l.last_outcome AS lead_last_outcome, l.status AS lead_status,
                     oc.name AS client_name, oc.phone AS client_phone
                FROM sales_followups f
                LEFT JOIN sales_leads l ON l.id = f.lead_id AND l.tenant_id = f.tenant_id
@@ -307,6 +333,10 @@ class SalesFollowup
             'lead_contact_person' => $row['lead_contact_person'] ?? null,
             'lead_temperature'    => $row['lead_temperature']    ?? null,
             'lead_last_outcome'   => $row['lead_last_outcome']   ?? null,
+            'lead_status'         => $row['lead_status']         ?? null,
+            // A customer's follow-up asks the customer questions (see CUSTOMER_OUTCOMES).
+            'is_customer'         => !empty($row['client_id'])
+                                     || in_array((string)($row['lead_status'] ?? ''), self::CUSTOMER_LEAD_STATUSES, true),
             'call_id'             => $row['call_id']    !== null ? (int)$row['call_id']    : null,
             'meeting_id'          => $row['meeting_id'] !== null ? (int)$row['meeting_id'] : null,
             'due_date'            => $row['due_date'],

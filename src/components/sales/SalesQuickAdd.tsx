@@ -16,6 +16,7 @@ import {
   salesMeetingsApi,
 } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
+import { PersonSelect, QuickDates } from "@/components/sales/FollowupBits";
 import { useTeamMembers, namesakeHint } from "@/hooks/useTeamMembers";
 import { opsClientsApi } from "@/lib/api/ops";
 import type { OpsClient } from "@/types/ops";
@@ -294,7 +295,7 @@ export function SalesQuickAdd({ onCreated }: { onCreated?: () => void }) {
     call_date: today(), call_time: "", duration_minutes: "", outcome: "interested",
     notes: "", temperature_after: "", next_followup_date: "",
   });
-  const [fupForm, setFupForm] = useState({ due_date: today(), due_time: "", purpose: "" });
+  const [fupForm, setFupForm] = useState({ due_date: today(), due_time: "", purpose: "", assigned_to: "" });
   const [meetForm, setMeetForm] = useState({
     title: "", meeting_type: "virtual", meeting_date: today(),
     meeting_time: "10:30", place: "", meeting_link: "",
@@ -479,8 +480,9 @@ export function SalesQuickAdd({ onCreated }: { onCreated?: () => void }) {
                   due_date: fupForm.due_date,
                   due_time: fupForm.due_time || undefined,
                   purpose: fupForm.purpose || undefined,
+                  assigned_to: fupForm.assigned_to ? Number(fupForm.assigned_to) : undefined,
                 });
-                setFupForm({ due_date: today(), due_time: "", purpose: "" });
+                setFupForm({ due_date: today(), due_time: "", purpose: "", assigned_to: "" });
                 done("Follow-up added");
               }, "Could not add the follow-up");
             }}
@@ -489,6 +491,7 @@ export function SalesQuickAdd({ onCreated }: { onCreated?: () => void }) {
               <Label>Lead or client *</Label>
               <SubjectPicker value={subject} onChange={setSubject} />
             </div>
+            <QuickDates value={fupForm.due_date} onChange={(d) => setFupForm((f) => ({ ...f, due_date: d }))} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="q-f-date">Date *</Label>
@@ -506,6 +509,11 @@ export function SalesQuickAdd({ onCreated }: { onCreated?: () => void }) {
               <Input id="q-f-purpose" placeholder="Send proposal, confirm requirement…"
                 value={fupForm.purpose}
                 onChange={(e) => setFupForm((f) => ({ ...f, purpose: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="q-f-by">Who does it</Label>
+              <PersonSelect id="q-f-by" value={fupForm.assigned_to} onChange={(v) => setFupForm((f) => ({ ...f, assigned_to: v }))}
+                fallbackLabel={subject?.type === "client" ? "Me" : "Lead owner"} />
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={close}>Cancel</Button>

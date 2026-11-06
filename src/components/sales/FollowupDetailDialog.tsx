@@ -268,7 +268,8 @@ function PhoneFollowup({ f, onClose, onEdit, onCloseFollowup, onCompleted }: {
       {pending && can("sales.followups.complete") && (
         <Block title="How did it go?" icon={CheckCircle2}>
           <div className="p-4 pt-2 [&>form>div:first-child>label]:hidden">
-            <FollowupCompleteForm followup={f} large onCompleted={() => { onCompleted?.(); onClose(); }} />
+            <FollowupCompleteForm followup={f} large onCompleted={() => { onCompleted?.(); onClose(); }}
+              onCloseInstead={onCloseFollowup ? () => onCloseFollowup(f) : undefined} />
           </div>
         </Block>
       )}
@@ -303,7 +304,7 @@ function PhoneFollowup({ f, onClose, onEdit, onCloseFollowup, onCompleted }: {
       )}
 
       <List>
-        <Row to={subjectPath(f)} onClick={undefined} avatar={<Avatar icon={Users} tone="primary" />} title="Open the lead" sub={subjectLabel(f)} end={<ChevronRight className="h-5 w-5 text-muted-foreground" />} />
+        <Row to={subjectPath(f)} onClick={undefined} avatar={<Avatar icon={Users} tone="primary" />} title={f.subject_type === "client" ? "Open the client" : "Open the lead"} sub={subjectLabel(f)} end={<ChevronRight className="h-5 w-5 text-muted-foreground" />} />
         {pending && onEdit && (
           <Row onClick={() => onEdit(f)} avatar={<Avatar icon={Pencil} tone="muted" />} title="Move it" sub="Change the date, time or purpose" end={<ChevronRight className="h-5 w-5 text-muted-foreground" />} />
         )}

@@ -29,6 +29,7 @@ import { QuotationCard, quotationSummary } from "@/components/sales/QuotationRou
 import { useLoad } from "@/hooks/useLoad";
 import { opsClientsApi, opsFinanceApi, opsProjectsApi } from "@/lib/api/ops";
 import { salesFollowupsApi } from "@/lib/api/sales";
+import { PersonSelect } from "@/components/sales/FollowupBits";
 import { formatDate, humanise, todayIso } from "@/lib/format";
 import { initialsOf } from "@/lib/initials";
 import { rowOpenProps, ROW_OPEN_CLASS } from "@/lib/rowNav";
@@ -376,14 +377,15 @@ function FollowupDialog({ open, onOpenChange, leadId, leadName, onSaved }: {
   leadName: string;
   onSaved: () => Promise<void> | void;
 }) {
-  const [form, setForm] = useState({ due_date: todayIso(), due_time: "", purpose: "" });
-  useEffect(() => { if (open) setForm({ due_date: todayIso(), due_time: "", purpose: "" }); }, [open]);
+  const [form, setForm] = useState({ due_date: todayIso(), due_time: "", purpose: "", assigned_to: "" });
+  useEffect(() => { if (open) setForm({ due_date: todayIso(), due_time: "", purpose: "", assigned_to: "" }); }, [open]);
   return (
     <ActionDialog open={open} onOpenChange={onOpenChange} title="Add follow-up" confirmLabel="Add follow-up" successMessage="Follow-up scheduled"
       description={`Goes into the sales follow-up queue against ${leadName}'s lead.`}
       disabled={!form.due_date}
       onConfirm={async () => {
-        await salesFollowupsApi.create({ lead_id: leadId, due_date: form.due_date, due_time: form.due_time || undefined, purpose: form.purpose });
+        await salesFollowupsApi.create({ lead_id: leadId, due_date: form.due_date, due_time: form.due_time || undefined, purpose: form.purpose,
+          assigned_to: form.assigned_to ? Number(form.assigned_to) : undefined });
         await onSaved();
       }}>
       <div className="grid grid-cols-2 gap-3">
@@ -391,6 +393,9 @@ function FollowupDialog({ open, onOpenChange, leadId, leadName, onSaved }: {
         <Field label="Time" htmlFor="fu-time"><Input id="fu-time" type="time" value={form.due_time} onChange={(e) => setForm((f) => ({ ...f, due_time: e.target.value }))} /></Field>
         <Field label="Purpose" htmlFor="fu-purpose" className="col-span-2">
           <Input id="fu-purpose" placeholder="Check the install went ok, chase renewal…" value={form.purpose} onChange={(e) => setForm((f) => ({ ...f, purpose: e.target.value }))} />
+        </Field>
+        <Field label="Who does it" htmlFor="fu-by" className="col-span-2">
+          <PersonSelect id="fu-by" value={form.assigned_to} onChange={(v) => setForm((f) => ({ ...f, assigned_to: v }))} fallbackLabel="Lead owner" />
         </Field>
       </div>
     </ActionDialog>

@@ -312,9 +312,18 @@ class SalesPermissions
             return;
         }
         $userId = isset($user['user_id']) ? (int)$user['user_id'] : 0;
-        if ((int)($lead['assigned_to'] ?? 0) !== $userId) {
-            Response::error('Lead not found', 404);
+        if ((int)($lead['assigned_to'] ?? 0) === $userId) {
+            return;
         }
+        // Someone given a follow-up on a lead they do not own works that lead:
+        // they open it, call, and record how it went.
+        if ($userId > 0 && !empty($lead['id']) && Database::fetch(
+            'SELECT 1 FROM sales_followups WHERE tenant_id = ? AND lead_id = ? AND assigned_to = ? LIMIT 1',
+            [Database::tenantId(), (int)$lead['id'], $userId]
+        )) {
+            return;
+        }
+        Response::error('Lead not found', 404);
     }
 
     private static function auditDenied(?array $user, string $permission): void

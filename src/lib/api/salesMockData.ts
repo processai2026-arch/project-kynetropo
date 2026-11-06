@@ -51,7 +51,7 @@ const followup = (id: number, l: SalesLead, due: string, time: string | null, pu
 const FOLLOWUPS = {
   today: [followup(1, LEADS[0], d(0), "11:00:00", "Share the demo login"), followup(2, LEADS[1], d(0), "15:30:00", "Price follow-up")],
   overdue: [followup(3, LEADS[2], d(-1), "12:00:00", "Proposal decision")],
-  upcoming: [followup(4, LEADS[4], d(2), "10:00:00", "Confirm meeting")],
+  upcoming: [{ ...followup(4, LEADS[4], d(2), "10:00:00", "Check the install went ok"), is_customer: true }],
 };
 
 const MEETINGS: SalesMeeting[] = [{

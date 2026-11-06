@@ -82,17 +82,21 @@ class AdminSalesFollowupController
             Response::error('Invalid follow-up time', 422);
         }
 
+        // Who does it: the person chosen, else whoever owns the lead. A client
+        // has no owner to inherit, so it goes to the person booking it — better
+        // than unassigned, which belongs to nobody's queue.
+        $assignee = self::validAssignee($request->input('assigned_to'))
+            ?? (!empty($lead['assigned_to']) ? (int)$lead['assigned_to'] : (isset($request->user['user_id']) ? (int)$request->user['user_id'] : null));
+
         $id = SalesFollowup::create([
             'lead_id'     => $leadId ?: null,
             'client_id'   => $clientId ?: null,
             'due_date'    => $dueDate,
             'due_time'    => $dueTime ?: null,
-            // A lead's follow-up goes to whoever owns the lead. A client's has
-            // no owner to inherit, so it goes to the person booking it — better
-            // than unassigned, which belongs to nobody's queue.
-            'assigned_to' => $lead['assigned_to'] ?? ($request->user['user_id'] ?? null),
+            'assigned_to' => $assignee,
             'purpose'     => (string)$request->input('purpose', ''),
         ], isset($request->user['user_id']) ? (int)$request->user['user_id'] : null);
+        self::tellAssignee($request, $assignee, $id, $dueDate, $dueTime ?: null, (string)$request->input('purpose', ''));
 
         // The lead timeline and its next_followup_at only exist for leads.
         if ($leadId) {
@@ -165,17 +169,20 @@ class AdminSalesFollowupController
 
         // An edit is part of the sales history: record what actually moved and
         // why, so a rescheduled follow-up can never look like it was missed.
-        $changes   = $this->describeChanges($row, $updated ?? $row);
-        $changes[] = 'Reason: ' . $reason;
-        SalesActivity::log(
-            $leadId,
-            'followup_updated',
-            'Follow-up edited by ' . (string)($request->user['name'] ?? 'someone'),
-            $request->user,
-            implode('; ', $changes),
-            'followup',
-            $id
-        );
+        // A client's follow-up has no lead timeline to write to.
+        if ($leadId > 0) {
+            $changes   = $this->describeChanges($row, $updated ?? $row);
+            $changes[] = 'Reason: ' . $reason;
+            SalesActivity::log(
+                $leadId,
+                'followup_updated',
+                'Follow-up edited by ' . (string)($request->user['name'] ?? 'someone'),
+                $request->user,
+                implode('; ', $changes),
+                'followup',
+                $id
+            );
+        }
 
         Response::success(
             ['followup' => $updated ? SalesFollowup::format($updated) : null],
@@ -208,20 +215,22 @@ class AdminSalesFollowupController
 
         // Absent means an older client that only ever said "done" — which is
         // the answer it always implied.
+        $customer = SalesFollowup::isCustomer($row);
+        $allowed  = $customer ? SalesFollowup::CUSTOMER_OUTCOMES : SalesFollowup::OUTCOMES;
         $outcome = strtolower(trim((string)$request->input('outcome', '')));
         if ($outcome === '') {
-            $outcome = 'completed';
+            $outcome = $customer ? 'all_good' : 'completed';
         }
-        if (!in_array($outcome, SalesFollowup::OUTCOMES, true)) {
-            Response::error(
-                'Invalid outcome. Allowed: ' . implode(', ', SalesFollowup::OUTCOMES),
-                422
-            );
+        if (!in_array($outcome, $allowed, true)) {
+            Response::error('Invalid outcome. Allowed: ' . implode(', ', $allowed), 422);
         }
 
         $notes = trim((string)$request->input('outcome_notes', ''));
         if ($outcome === 'not_interested' && $notes === '') {
             Response::error('Say why they are not interested — that reason is the useful part.', 422);
+        }
+        if ($outcome === 'needs_help' && $notes === '') {
+            Response::error('Say what they need help with.', 422);
         }
 
         $nextDate = trim((string)$request->input('next_followup_date', ''));
@@ -229,6 +238,12 @@ class AdminSalesFollowupController
         if ($outcome === 'not_picked_up' && $nextDate === '') {
             Response::error('Nobody answered, so pick a date to try again.', 422);
         }
+        if ($outcome === 'payment_promised' && $nextDate === '') {
+            Response::error('Pick the date to collect the payment.', 422);
+        }
+        // The next one goes to whoever is chosen, else stays with this one's person.
+        $nextAssignee = self::validAssignee($request->input('next_assigned_to'))
+            ?? (!empty($row['assigned_to']) ? (int)$row['assigned_to'] : null);
         if ($nextDate !== '' && !$this->isValidDate($nextDate)) {
             Response::error('Invalid next follow-up date', 422);
         }
@@ -246,42 +261,52 @@ class AdminSalesFollowupController
         // ── Writes ───────────────────────────────────────────────────────────
         SalesFollowup::complete($id, $userId, $notes !== '' ? $notes : null, $outcome);
 
-        $label = ucfirst(str_replace('_', ' ', $outcome));
-        SalesActivity::log(
-            $leadId,
-            'followup_completed',
-            'Follow-up completed — ' . $label,
-            $request->user,
-            $notes,
-            'followup',
-            $id,
-            ['outcome' => $outcome]
-        );
-
-        // Chain the next follow-up in the same action.
-        $nextId = null;
-        if ($nextDate !== '') {
-            $nextId = SalesFollowup::create([
-                'lead_id'     => $leadId,
-                'due_date'    => $nextDate,
-                'due_time'    => $nextTime ?: null,
-                'assigned_to' => $row['assigned_to'],
-                'purpose'     => (string)$request->input('next_followup_purpose', ''),
-            ], $userId);
-
+        $label = self::OUTCOME_LABELS[$outcome] ?? ucfirst(str_replace('_', ' ', $outcome));
+        if ($leadId > 0) {
             SalesActivity::log(
-                $leadId, 'followup_created',
-                'Follow-up scheduled for ' . $nextDate,
-                $request->user, '', 'followup', $nextId
+                $leadId,
+                'followup_completed',
+                'Follow-up completed — ' . $label,
+                $request->user,
+                $notes,
+                'followup',
+                $id,
+                ['outcome' => $outcome]
             );
         }
 
-        $this->applyToLead($request, $leadId, $outcome, $notes, $markLost, $markHot);
+        // Chain the next follow-up in the same action — on the same lead or
+        // client (a client's next follow-up used to be saved on neither).
+        $nextId = null;
+        if ($nextDate !== '') {
+            $nextPurpose = (string)$request->input('next_followup_purpose', '');
+            $nextId = SalesFollowup::create([
+                'lead_id'     => $leadId ?: null,
+                'client_id'   => !empty($row['client_id']) ? (int)$row['client_id'] : null,
+                'due_date'    => $nextDate,
+                'due_time'    => $nextTime ?: null,
+                'assigned_to' => $nextAssignee,
+                'purpose'     => $nextPurpose,
+            ], $userId);
 
-        // The lead's own "last outcome" learns what the follow-up learned,
-        // rather than only recording that somebody touched it.
-        SalesLead::touchActivity($leadId, SalesFollowup::OUTCOME_ON_LEAD[$outcome] ?? null);
-        SalesLead::refreshSchedule($leadId);
+            if ($leadId > 0) {
+                SalesActivity::log(
+                    $leadId, 'followup_created',
+                    'Follow-up scheduled for ' . $nextDate,
+                    $request->user, '', 'followup', $nextId
+                );
+            }
+            self::tellAssignee($request, $nextAssignee, $nextId, $nextDate, $nextTime ?: null, $nextPurpose);
+        }
+
+        if ($leadId > 0) {
+            $this->applyToLead($request, $leadId, $outcome, $notes, $markLost, $markHot);
+
+            // The lead's own "last outcome" learns what the follow-up learned,
+            // rather than only recording that somebody touched it.
+            SalesLead::touchActivity($leadId, SalesFollowup::OUTCOME_ON_LEAD[$outcome] ?? null);
+            SalesLead::refreshSchedule($leadId);
+        }
 
         Response::success(
             ['next_followup_id' => $nextId, 'outcome' => $outcome],
@@ -364,21 +389,73 @@ class AdminSalesFollowupController
         $userId = isset($request->user['user_id']) ? (int)$request->user['user_id'] : null;
         SalesFollowup::cancel($id, $userId, $reason);
 
-        SalesActivity::log(
-            (int)$row['lead_id'],
-            'followup_closed',
-            'Follow-up of ' . date('j M', strtotime((string)$row['due_date'])) . ' closed',
-            $request->user,
-            $reason,
-            'followup',
-            $id
-        );
-        SalesLead::refreshSchedule((int)$row['lead_id']);
+        if ((int)$row['lead_id'] > 0) {
+            SalesActivity::log(
+                (int)$row['lead_id'],
+                'followup_closed',
+                'Follow-up of ' . date('j M', strtotime((string)$row['due_date'])) . ' closed',
+                $request->user,
+                $reason,
+                'followup',
+                $id
+            );
+            SalesLead::refreshSchedule((int)$row['lead_id']);
+        }
 
         Response::success(null, 'Follow-up closed');
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
+
+    /** How each answer reads on the lead's timeline. */
+    private const OUTCOME_LABELS = [
+        'interested'       => 'Interested',
+        'not_interested'   => 'Not interested',
+        'not_picked_up'    => 'Not picked up',
+        'completed'        => 'Done',
+        'all_good'         => 'All good',
+        'payment_promised' => 'Will pay',
+        'needs_help'       => 'Needs help',
+        'more_work'        => 'Wants more work',
+    ];
+
+    /**
+     * A person a follow-up can be given to: an active member of this
+     * workspace's team. Blank means "not chosen" (null); anyone else is refused.
+     */
+    public static function validAssignee(mixed $raw): ?int
+    {
+        $id = (int)$raw;
+        if ($id < 1) {
+            return null;
+        }
+        $row = Database::fetch(
+            "SELECT user_id FROM users WHERE user_id = ? AND tenant_id = ? AND user_type = 'admin' AND is_active = 1 LIMIT 1",
+            [$id, Database::tenantId()]
+        );
+        if (!$row) {
+            Response::error('The person chosen for the follow-up is not on this team', 422);
+        }
+        return $id;
+    }
+
+    /** Tells the person a follow-up was given to — unless they gave it to themselves. */
+    public static function tellAssignee(Request $request, ?int $assignee, int $followupId, string $date, ?string $time, string $purpose): void
+    {
+        if (!$assignee) {
+            return;
+        }
+        $by   = (string)($request->user['name'] ?? 'Someone');
+        $when = date('j M', strtotime($date)) . ($time ? ' at ' . date('g:i A', strtotime($time)) : '');
+        Notifier::push(
+            [$assignee],
+            "New follow-up for you — {$when}",
+            trim(($purpose !== '' ? $purpose . ' · ' : '') . "from {$by}"),
+            "/sales/followups?followup={$followupId}",
+            isset($request->user['user_id']) ? (int)$request->user['user_id'] : null,
+            "fu-new-{$followupId}"
+        );
+    }
 
     /** A user may act on a follow-up assigned to them, or on one of their leads. */
     private function assertAccess(Request $request, array $followup): void

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { salesCallsApi, salesFollowupsApi, salesLeadsApi, salesMeetingsApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
+import { PersonSelect, QuickDates } from "@/components/sales/FollowupBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { RecordDetailPage } from "@/components/RecordDetailPage";
 import { LogCallDialog } from "@/components/sales/LogCallDialog";
@@ -142,7 +143,7 @@ export default function SalesLeadDetail() {
   const [outcomeMeeting, setOutcomeMeeting] = useState<SalesMeeting | null>(null);
   const [editingMeeting, setEditingMeeting] = useState<SalesMeeting | null>(null);
 
-  const [followupForm, setFollowupForm] = useState({ due_date: today(), due_time: "", purpose: "" });
+  const [followupForm, setFollowupForm] = useState({ due_date: today(), due_time: "", purpose: "", assigned_to: "" });
 
   const load = useCallback(async () => {
     if (!Number.isFinite(leadId) || leadId <= 0) {
@@ -189,10 +190,11 @@ export default function SalesLeadDetail() {
         due_date: followupForm.due_date,
         due_time: followupForm.due_time || undefined,
         purpose: followupForm.purpose || undefined,
+        assigned_to: followupForm.assigned_to ? Number(followupForm.assigned_to) : undefined,
       });
       toast.success("Follow-up added");
       closeDialog();
-      setFollowupForm({ due_date: today(), due_time: "", purpose: "" });
+      setFollowupForm({ due_date: today(), due_time: "", purpose: "", assigned_to: "" });
       void load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not add the follow-up");
@@ -430,6 +432,7 @@ export default function SalesLeadDetail() {
             <DialogTitle>Add Follow-Up</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddFollowup} className="space-y-4">
+            <QuickDates value={followupForm.due_date} onChange={(d) => setFollowupForm((f) => ({ ...f, due_date: d }))} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="f-date">Date</Label>
@@ -459,6 +462,12 @@ export default function SalesLeadDetail() {
                 placeholder="Send proposal, confirm requirement…"
                 onChange={(e) => setFollowupForm((f) => ({ ...f, purpose: e.target.value }))}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-by">Who does it</Label>
+              <PersonSelect id="f-by" value={followupForm.assigned_to}
+                onChange={(v) => setFollowupForm((f) => ({ ...f, assigned_to: v }))}
+                fallbackLabel={lead?.assigned_to_name ? `${lead.assigned_to_name} (lead owner)` : "Lead owner"} />
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={closeDialog}>

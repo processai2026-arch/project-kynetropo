@@ -34,7 +34,9 @@ export type FollowupStatus = "pending" | "completed" | "cancelled";
  * or the job is done. "" for anything still pending, and for anything completed
  * before the question was asked.
  */
-export type FollowupOutcome = "interested" | "not_interested" | "not_picked_up" | "completed";
+export type FollowupOutcome = "interested" | "not_interested" | "not_picked_up" | "completed"
+  // A customer's answers (a client, or a converted / onboarding lead).
+  | "all_good" | "payment_promised" | "needs_help" | "more_work";
 
 export type MeetingType = "physical" | "virtual";
 export type MeetingStatus = "scheduled" | "completed" | "cancelled";
@@ -218,6 +220,9 @@ export interface SalesFollowup {
   lead_contact_person?: string | null;
   lead_temperature?: LeadTemperature | null;
   lead_last_outcome?: string | null;
+  lead_status?: LeadStatus | null;
+  /** About a customer (a client, or a converted / onboarding lead): asked the customer questions. */
+  is_customer?: boolean;
   call_id: number | null;
   meeting_id: number | null;
   due_date: string;
