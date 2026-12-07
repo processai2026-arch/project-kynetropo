@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { OpsExpense } from "@/types/ops";
 import { categoryLabel, monthLabel, timeLabel } from "./components/ExpenseBits";
 import { ImportExpensesDialog } from "./components/ImportExpenses";
+import { MoneyCards } from "./components/MoneyBits";
 
 const ALL = "all";
 const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
@@ -129,6 +130,8 @@ export default function Expenses() {
           <Button onClick={() => navigate(`${base}/new`)}><Plus className="h-4 w-4 mr-2" />Add Expense</Button>
         </div>}
       />
+
+      <MoneyCards />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         <StatCard title="Spent" value={fmt(total)} subtitle={period} icon={TrendingDown} accent="rose" subtitleColor="muted" />

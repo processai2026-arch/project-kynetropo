@@ -19,6 +19,7 @@ import { ScrollableX } from "@/components/ui/scrollable-x";
 import { usePagedRows } from "@/hooks/usePagedRows";
 import { PaymentDialog } from "@/pages/crm/components/PaymentDialog";
 import { OtherIncomeDialog } from "./components/OtherIncomeDialog";
+import { MoneyCards } from "./components/MoneyBits";
 
 const payStatusStyles: Record<string, string> = {
   paid:    "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -101,8 +102,10 @@ export default function Finance() {
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {loading ? Array.from({ length: 6 }).map((_, i) => (
+      <MoneyCards />
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        {loading ? Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="bg-card rounded-xl border shadow-sm p-5"><Skeleton className="h-4 w-20 mb-2" /><Skeleton className="h-8 w-16" /></div>
         )) : <>
           <StatCard title="Collected" value={fmt(summary?.total_collected_month)}
@@ -112,7 +115,6 @@ export default function Finance() {
             accent={(summary?.net_profit_month ?? 0) >= 0 ? "emerald" : "rose"} subtitleColor="muted" />
           <StatCard title="Projects due" value={fmt(summary?.total_pending)} subtitle="Still to collect on projects" icon={Clock} accent="amber" subtitleColor="muted" />
           <StatCard title="AMC due" value={fmt(summary?.amc_due)} subtitle="Within 30 days or overdue" icon={ShieldCheck} accent="violet" subtitleColor="muted" />
-          <StatCard title="All time" value={fmt(summary?.total_revenue_all_time)} subtitle="Every payment and other income" icon={IndianRupee} accent="teal" subtitleColor="muted" />
         </>}
       </div>
 

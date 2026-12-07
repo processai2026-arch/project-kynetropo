@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { Scale, TrendingDown, TrendingUp } from "lucide-react";
+import { StatCard } from "@/components/StatCard";
 import { opsFinanceApi } from "@/lib/api/ops";
 import { cn } from "@/lib/utils";
 import type { OpsExpense, OpsOtherIncome, OpsPayment } from "@/types/ops";
@@ -64,6 +66,23 @@ export function moneyByMonth(payments: OpsPayment[], expenses: OpsExpense[], oth
 export const totalOf = (months: MoneyMonth[]) => months.reduce(
   (s, m) => ({ project: s.project + m.project, amc: s.amc + m.amc, other: s.other + m.other, income: s.income + m.income, spent: s.spent + m.spent, profit: s.profit + m.profit }),
   { project: 0, amc: 0, other: 0, income: 0, spent: 0, profit: 0 });
+
+/**
+ * The computer's three cards, all time, as Money Manager shows them: total
+ * income, total expenses, and the balance left.
+ */
+export function MoneyCards() {
+  const { payments, expenses, other, loading } = useMoney();
+  const t = totalOf(moneyByMonth(payments, expenses, other));
+  const show = (n: number) => (loading ? "…" : money(n));
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <StatCard title="Total income" value={show(t.income)} subtitle={`All time · projects, AMC and other income`} icon={TrendingUp} accent="emerald" subtitleColor="muted" />
+      <StatCard title="Total expenses" value={show(t.spent)} subtitle="All time · everything spent" icon={TrendingDown} accent="rose" subtitleColor="muted" />
+      <StatCard title="Balance" value={show(t.profit)} subtitle="Income − expenses" icon={Scale} accent={t.profit >= 0 ? "sky" : "rose"} subtitleColor="muted" />
+    </div>
+  );
+}
 
 /** The phone's three cards: income, expenses, balance. Each opens where its money is. */
 export function PhoneMoneyCards({ income, spent, loading, links = true }: { income: number; spent: number; loading?: boolean; links?: boolean }) {
