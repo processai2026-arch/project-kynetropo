@@ -119,7 +119,8 @@ export function SalesLayout({
 
   return (
     <div
-      className="space-y-5"
+      // On a phone each screen eases in, so moving between them feels like one app.
+      className={cn("space-y-5", isMobile && "animate-in fade-in-0 duration-200")}
       /*
        * Clears the bottom tab bar (4rem, main screens only) AND the Add button
        * floating above it, plus a gap. Anything less and the

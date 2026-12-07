@@ -35,6 +35,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   // The phone app reloads on a pull from the top, and every screen opens at its top (Diamond Fencing's shell).
   const pull = usePullToRefresh(salesAppShell);
   useEffect(() => { if (salesAppShell) window.scrollTo(0, 0); }, [pathname, salesAppShell]);
+  // Once the phone app is open and idle, fetch its other screens' code, so a
+  // tap on a tab or the Money Tracker opens at once instead of loading first.
+  useEffect(() => {
+    if (!salesAppShell) return;
+    const run = () => { void import("@/lib/prefetchPhone").then((m) => m.prefetchPhoneScreens()); };
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 4000 });
+    else setTimeout(run, 2500);
+  }, [salesAppShell]);
 
   // Load this tenant's company profile once so generated documents (invoices,
   // quotations) show the tenant's own name/address/GSTIN — not a hardcoded one.

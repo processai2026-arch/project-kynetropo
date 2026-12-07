@@ -89,7 +89,12 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
+      {/*
+        Each move to another screen is a transition: the screen you are on stays
+        until the next one's code has loaded, instead of a blank "Loading…"
+        flashing between them.
+      */}
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <SkinFollowsRoute />
         <AuthProvider>
           <ConfirmProvider>

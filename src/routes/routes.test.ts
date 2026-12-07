@@ -18,12 +18,17 @@ describe("route registry", () => {
         "/clients", "/clients/new", "/clients/:id", "/clients/:id/edit",
         "/projects", "/projects/new", "/projects/:id", "/projects/:id/edit",
         "/bugs", "/bugs/:id", "/meetings",
-        "/finance", "/amc",
+        "/finance", "/finance/projects/:id", "/finance/payments/:id", "/finance/profit-loss",
+        "/finance/expenses", "/finance/expenses/new", "/finance/expenses/:id", "/finance/expenses/:id/edit",
+        "/amc", "/amc/new", "/amc/:id", "/amc/:id/edit",
         "/pitches", "/pitches/:id",
         "/reports", "/reports/:id",
-        "/sales", "/sales/leads", "/sales/leads/:id", "/sales/clients", "/sales/followups",
+        "/sales", "/sales/leads", "/sales/leads/new", "/sales/leads/:id", "/sales/leads/:id/edit", "/sales/leads/:id/convert",
+        "/sales/clients", "/sales/followups",
         "/sales/meetings", "/sales/tasks", "/sales/challenges", "/sales/challenges/:id",
         "/sales/calls", "/sales/activity", "/sales/assistant", "/sales/access-control", "/sales/more", "/sales/mentions",
+        "/sales/expenses", "/sales/expenses/new", "/sales/expenses/:id", "/sales/expenses/:id/edit",
+        "/sales/profit-loss", "/sales/money", "/sales/money/add",
         "/hiring", "/employees",
         "/user-management", "/settings",
       ].sort(),
@@ -35,6 +40,8 @@ describe("route registry", () => {
     expect(scoped.every((p) => p.startsWith("/sales"))).toBe(true);
     expect(scoped).not.toContain("/sales/access-control");
     expect(scoped).not.toContain("/sales/mentions");
-    expect(scoped).toHaveLength(13);
+    // Company money (expenses, profit & loss, the Money Tracker) is nobody's pipeline: not scoped either.
+    expect(scoped.some((p) => p.includes("expenses") || p.includes("money") || p.includes("profit"))).toBe(false);
+    expect(scoped).toHaveLength(16);
   });
 });

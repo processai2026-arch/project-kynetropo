@@ -35,7 +35,22 @@ export function useMoney() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  return { payments, expenses, other, loading };
+  // Back in the app after a while (something may have been added on the
+  // computer): load again, quietly, so the phone and the ERP show the same.
+  useEffect(() => {
+    let hidden = 0;
+    const seen = () => {
+      if (document.visibilityState === "hidden") { hidden = Date.now(); return; }
+      if (hidden && Date.now() - hidden > 15_000) {
+        Promise.all([opsFinanceApi.payments(), opsFinanceApi.expenses(), opsFinanceApi.otherIncome()])
+          .then(([p, e, o]) => { setPayments(p.data ?? []); setExpenses(e.data ?? []); setOther(o.data ?? []); })
+          .catch(() => undefined);
+      }
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
+  return { payments, expenses, other, loading, reload: load };
 }
 
 /** Month by month, newest first. */
@@ -88,9 +103,9 @@ export function MoneyCards() {
 export function PhoneMoneyCards({ income, spent, loading, links = true }: { income: number; spent: number; loading?: boolean; links?: boolean }) {
   const balance = income - spent;
   const cards = [
-    { label: "Income", value: income, tone: "text-emerald-700", bg: "bg-emerald-50 dark:bg-emerald-500/10", to: "/sales/profit-loss" },
-    { label: "Expenses", value: spent, tone: "text-red-600", bg: "bg-red-50 dark:bg-red-500/10", to: "/sales/expenses" },
-    { label: "Balance", value: balance, tone: balance >= 0 ? "text-sky-700" : "text-red-600", bg: "bg-sky-50 dark:bg-sky-500/10", to: "/sales/profit-loss" },
+    { label: "Income", value: income, tone: "text-emerald-700", bg: "bg-emerald-50 dark:bg-emerald-500/10", to: "/sales/money?tab=charts&kind=income&month=all" },
+    { label: "Expenses", value: spent, tone: "text-red-600", bg: "bg-red-50 dark:bg-red-500/10", to: "/sales/money?tab=charts&month=all" },
+    { label: "Balance", value: balance, tone: balance >= 0 ? "text-sky-700" : "text-red-600", bg: "bg-sky-50 dark:bg-sky-500/10", to: "/sales/money?tab=reports" },
   ];
   return (
     <div className="grid grid-cols-3 gap-2">

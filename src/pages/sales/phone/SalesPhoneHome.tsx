@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell, CalendarCheck, CalendarDays, ClipboardList, Clock, Flame, Phone, Plus, Receipt, Trophy } from "lucide-react";
+import { Bell, CalendarCheck, Wallet, CalendarDays, ClipboardList, Clock, Flame, Phone, Plus, Receipt, Trophy } from "lucide-react";
 import { ViewAsSwitcher } from "@/components/sales/ViewAsSwitcher";
 import { Avatar, Count, Empty, HeroAvatar, HeroBar, List, Pill, Row, greeting, shortDate, type Tone } from "@/components/phone/PhoneKit";
 import { humanise } from "@/components/sales/SalesBits";
@@ -89,12 +89,12 @@ function MoneyList() {
   const all = totalOf(months);
   const now = months.find((m) => m.month === new Date().toISOString().slice(0, 7));
   return (
-    <List title="Money" right={<Link to="/sales/profit-loss" className="text-xs font-semibold text-primary">Profit &amp; Loss</Link>}>
+    <List title="Money" right={<Link to="/sales/money" className="text-xs font-semibold text-primary">Money Tracker</Link>}>
       <div className="px-4 py-3"><PhoneMoneyCards income={all.income} spent={all.spent} loading={loading} /></div>
-      <Row to="/sales/profit-loss" avatar={<Avatar icon={Receipt} tone="danger" />} title="This month"
+      <Row to="/sales/money" avatar={<Avatar icon={Receipt} tone="danger" />} title="This month"
         sub={loading ? "…" : `In ${rupees(now?.income ?? 0)} · Out ${rupees(now?.spent ?? 0)}`}
         meta={loading ? undefined : <span className={cn("font-semibold", (now?.profit ?? 0) >= 0 ? "text-emerald-700" : "text-red-600")}>{rupees(now?.profit ?? 0)}</span>} />
-      <Row to="/sales/expenses/new" avatar={<Avatar icon={Plus} tone="primary" />} title="Add an expense" sub="Amount, date, time, category and notes" />
+      <Row to="/sales/money/add" avatar={<Avatar icon={Plus} tone="primary" />} title="Add an expense or income" sub="Tap a category, then the amount" />
     </List>
   );
 }
@@ -116,7 +116,11 @@ export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name
 
   return (
     <>
-      <HeroBar eyebrow={`${greeting()}${firstName ? `, ${firstName}` : ""}`} title="Today's Sales" right={<HeroAvatar name={name} to="/sales/more" />}>
+      <HeroBar eyebrow={`${greeting()}${firstName ? `, ${firstName}` : ""}`} title="Today's Sales" right={<>
+        <Link to="/sales/money" aria-label="Money Tracker" title="Money Tracker"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 active:bg-white/30"><Wallet className="h-6 w-6" /></Link>
+        <HeroAvatar name={name} to="/sales/more" />
+      </>}>
         <div className="grid grid-cols-3 gap-2">
           {figures.map((f) => (
             <Link key={f.label} to={f.to} className="rounded-2xl bg-white/15 px-3 py-2.5 active:bg-white/25">
