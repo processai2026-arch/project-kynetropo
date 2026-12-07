@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, ChevronDown, FileText, Home, ListOrdered, PieChart, Plus, Search, X } from "lucide-react";
@@ -137,16 +137,26 @@ export default function MoneyTracker() {
     <SalesLayout>
       <header className="sticky top-0 z-20 -mx-4 -mt-4 bg-gradient-to-b from-primary to-sky-600 px-2 pb-4 pt-[env(safe-area-inset-top)] text-primary-foreground shadow-sm dark:to-sky-800">
         <div className="flex h-14 items-center gap-1">
-          <button type="button" aria-label="Back" onClick={() => navigate("/sales")} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/20">
+          <button type="button" aria-label="Back" onClick={() => (tab === "reports" ? set({ tab: null }) : navigate("/sales"))} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/20">
             <ArrowLeft className="h-6 w-6" />
           </button>
           <h1 className="flex-1 truncate text-center !text-lg !font-bold !text-primary-foreground">Money Tracker</h1>
-          <button type="button" aria-label={searching ? "Close search" : "Search"} onClick={() => { setSearching(!searching); setQuery(""); }}
+          {tab === "reports" ? <span className="w-11" /> : <button type="button" aria-label={searching ? "Close search" : "Search"} onClick={() => { setSearching(!searching); setQuery(""); }}
             className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/20">
             {searching ? <X className="h-6 w-6" /> : <Search className="h-6 w-6" />}
-          </button>
+          </button>}
         </div>
-        {searching ? (
+        {tab === "reports" ? (
+          // The balance screen, as Money Manager shows it: the total balance, then what went out and came in.
+          <div className="px-2 text-center">
+            <p className="text-sm opacity-90">Total balance</p>
+            <p className="text-4xl font-bold tabular-nums leading-tight">{loading ? "…" : signed(all.profit)}</p>
+            <div className="mt-3 grid grid-cols-2 divide-x divide-white/30">
+              <div><p className="text-sm opacity-90">Expenses</p><p className="text-lg font-semibold tabular-nums">{loading ? "…" : amt(all.spent)}</p></div>
+              <div><p className="text-sm opacity-90">Income</p><p className="text-lg font-semibold tabular-nums">{loading ? "…" : amt(all.income)}</p></div>
+            </div>
+          </div>
+        ) : searching ? (
           <div className="px-2">
             <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search every month: food, server, 560…"
               className="h-12 w-full rounded-full border-0 bg-white px-5 text-base text-foreground outline-none placeholder:text-muted-foreground" />
@@ -162,11 +172,13 @@ export default function MoneyTracker() {
                 {months.map((m) => <option key={m.month} value={m.month}>{monthName(m.month, "long")} {m.month.slice(0, 4)}</option>)}
               </select>
             </label>
-            <div className="grid min-w-0 flex-1 grid-cols-3 gap-1 text-center">
+            {/* Tap the figures for the balance screen: every month in one table. */}
+            <button type="button" onClick={() => set({ tab: "reports" })} aria-label="Total balance, month by month"
+              className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-xl py-1 text-center active:bg-white/15">
               <Figure label="Expenses" value={loading ? "…" : amt(current.spent)} />
               <Figure label="Income" value={loading ? "…" : amt(current.income)} />
               <Figure label={month === ALL ? "Balance" : "Total balance"} value={loading ? "…" : signed(all.profit)} />
-            </div>
+            </button>
           </div>
         )}
       </header>
@@ -184,9 +196,9 @@ export default function MoneyTracker() {
         {loading ? <Loading /> : tab === "charts" ? (
           <Charts entries={entries} months={months} month={month} kind={kind} onMonth={(m) => set({ month: m })} onKind={(k) => set({ kind: k === "income" ? "income" : null })} />
         ) : tab === "reports" ? (
-          <Reports months={months} month={month} all={all} onMonth={(m) => set({ month: m, tab: null })} />
+          <MonthTable months={months} onMonth={(m) => set({ month: m, tab: null })} />
         ) : month === ALL && !query ? (
-          <MonthTable months={months} all={all} onMonth={(m) => set({ month: m })} />
+          <MonthTable months={months} onMonth={(m) => set({ month: m })} />
         ) : (
           <DayList entries={shown} onOpen={openEntry} searching={!!query.trim()}
             empty={query ? "Nothing matches that" : `Nothing in ${monthName(month, "long")} yet`}
@@ -262,7 +274,7 @@ function DayList({ entries, onOpen, empty, searching, monthTotal }: {
 }
 
 /** Every month in one table — Month, Expenses, Income, Balance — a row opens the month. */
-function MonthTable({ months, all, onMonth }: { months: MoneyMonth[]; all: ReturnType<typeof totalOf>; onMonth: (m: string) => void }) {
+function MonthTable({ months, onMonth }: { months: MoneyMonth[]; onMonth: (m: string) => void }) {
   const years = [...new Set(months.map((m) => m.month.slice(0, 4)))];
   return (
     <div className="-mx-4">
@@ -285,10 +297,6 @@ function MonthTable({ months, all, onMonth }: { months: MoneyMonth[]; all: Retur
           </div>
         </section>
       ))}
-      <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr] gap-2 border-t-2 px-4 py-3 font-semibold tabular-nums">
-        <span>Total</span><span className="text-right">{amt(all.spent)}</span><span className="text-right text-emerald-700">{amt(all.income)}</span>
-        <span className={cn("text-right", all.profit < 0 && "text-red-600")}>{signed(all.profit)}</span>
-      </div>
     </div>
   );
 }
@@ -395,52 +403,6 @@ function Donut({ parts, label }: { parts: { value: number; colour: string }[]; l
         })}
       </svg>
       <span className="absolute inset-0 flex items-center justify-center text-base font-bold tabular-nums">{label}</span>
-    </div>
-  );
-}
-
-/** The month's statistics, everything to date, and the table of every month. */
-function Reports({ months, month, all, onMonth }: { months: MoneyMonth[]; month: string; all: ReturnType<typeof totalOf>; onMonth: (m: string) => void }) {
-  const m = months.find((x) => x.month === (month === ALL ? thisMonth() : month)) ?? months[0];
-  return (
-    <div className="space-y-4 pt-3">
-      {m && (
-        <Card title={`Monthly statistics – ${monthName(m.month, "long")} ${m.month.slice(0, 4)}`} onClick={() => onMonth(m.month)}>
-          <Stat label="Expenses" value={amt(m.spent)} />
-          <Stat label="Income" value={amt(m.income)} tone="text-emerald-700" />
-          <Stat label="Balance" value={signed(m.profit)} tone={m.profit < 0 ? "text-red-600" : undefined} />
-        </Card>
-      )}
-      <Card title="Everything to date">
-        <Stat label="Expenses" value={amt(all.spent)} />
-        <Stat label="Income" value={amt(all.income)} tone="text-emerald-700" />
-        <Stat label="Total balance" value={signed(all.profit)} tone={all.profit < 0 ? "text-red-600" : undefined} />
-      </Card>
-      <p className="px-1 text-xs text-muted-foreground">
-        Income: projects ₹{amt(all.project)} · AMC ₹{amt(all.amc)} · other ₹{amt(all.other)}
-      </p>
-      <MonthTable months={months} all={all} onMonth={onMonth} />
-    </div>
-  );
-}
-
-function Card({ title, onClick, children }: { title: string; onClick?: () => void; children: ReactNode }) {
-  const body = (
-    <>
-      <p className="text-base font-bold text-foreground">{title}</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">{children}</div>
-    </>
-  );
-  return onClick
-    ? <button type="button" onClick={onClick} className="block w-full rounded-2xl border bg-card p-4 text-left active:bg-muted/50">{body}</button>
-    : <section className="rounded-2xl border bg-card p-4">{body}</section>;
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("truncate text-base font-semibold tabular-nums", tone)}>{value}</p>
     </div>
   );
 }
