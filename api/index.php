@@ -44,13 +44,16 @@ if (preg_match('#^(/api)?/public/enquiries/?$#', (string) parse_url($_SERVER['RE
         'http://localhost:8080', 'http://localhost:8081', 'http://localhost:5173'];
 }
 $_requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$_corsHeader = in_array($_requestOrigin, $_allowedOrigins, true) ? $_requestOrigin : ($_allowedOrigins[0] ?? 'https://api.kynetropo.com');
-header('Access-Control-Allow-Origin: ' . $_corsHeader);
+// An origin not on the list gets no Allow-Origin at all (rather than some other
+// allowed origin, which the browser would refuse anyway but which advertised the list).
+if (in_array($_requestOrigin, $_allowedOrigins, true)) {
+    header('Access-Control-Allow-Origin: ' . $_requestOrigin);
+}
 header('Vary: Origin');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Client-Type, X-Tenant');
 header('Access-Control-Max-Age: 86400'); // cache preflight 24h so the browser stops re-sending OPTIONS before every request
-unset($_allowedOrigins, $_requestOrigin, $_corsHeader);
+unset($_allowedOrigins, $_requestOrigin);
 header('Content-Type: application/json; charset=UTF-8');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
