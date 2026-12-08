@@ -24,6 +24,7 @@ import {
   UserPlus,
   Receipt,
 } from "lucide-react";
+import { EnquiriesNavIcon } from "@/components/sales/EnquiriesNavIcon";
 
 export type MenuItem = { title: string; url: string; icon: typeof LayoutDashboard };
 export type MenuSection = { label: string; items: MenuItem[] };
@@ -49,6 +50,7 @@ export const sections: MenuSection[] = [
     label: "Sales",
     items: [
       { title: "Sales Dashboard", url: "/sales",                icon: Target },
+      { title: "Enquiries",       url: "/sales/enquiries",      icon: EnquiriesNavIcon },
       { title: "Follow-Ups",      url: "/sales/followups",      icon: CalendarClock },
       { title: "Sales Meetings",  url: "/sales/meetings",       icon: CalendarDays },
       { title: "Call History",    url: "/sales/calls",          icon: Phone },

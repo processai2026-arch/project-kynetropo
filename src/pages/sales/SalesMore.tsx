@@ -14,6 +14,8 @@ import { salesMentionsApi } from "@/lib/api/sales";
 import { useAuth } from "@/contexts/AuthContext";
 import { useInstallApp } from "@/hooks/useInstallApp";
 import { Avatar, Count, HeroAvatar, HeroBar, List, Row, usePhoneApp } from "@/components/phone/PhoneKit";
+import { Inbox } from "lucide-react";
+import { useNewEnquiryCount } from "@/hooks/useNewEnquiryCount";
 
 /**
  * "More" tab — the less frequent destinations, kept out of the primary tabs.
@@ -28,6 +30,7 @@ export default function SalesMore() {
   const phone = usePhoneApp();
   const { logout } = useAuth();
   const { canInstall, install } = useInstallApp();
+  const newEnquiries = useNewEnquiryCount();
 
   // How many people are waiting on you. Failing quietly is right here: a badge
   // is a convenience, and a broken one should not take the menu with it.
@@ -76,6 +79,7 @@ export default function SalesMore() {
   if (phone) {
     const work = [
       { to: "/sales/clients", label: "Clients", sub: "Leads that became customers", icon: UserCheck, tone: "success" as const, show: can("sales.leads.view") },
+      { to: "/sales/enquiries", label: "Enquiries", sub: "Leads from the website", icon: Inbox, tone: "sky" as const, show: can("sales.leads.view"), badge: newEnquiries },
       { to: "/sales/meetings", label: "Meetings", sub: "Scheduled and done", icon: CalendarDays, tone: "violet" as const, show: can("sales.meetings.view") },
       { to: "/sales/challenges", label: "Challenges", sub: "Take one on, beat the clock", icon: Trophy, tone: "warning" as const, show: can("sales.challenges.view") },
       { to: "/sales/calls", label: "Call history", sub: "Every call, lead by lead", icon: Phone, tone: "primary" as const, show: can("sales.calls.view") },

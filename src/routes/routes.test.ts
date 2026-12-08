@@ -27,6 +27,7 @@ describe("route registry", () => {
         "/sales/clients", "/sales/followups",
         "/sales/meetings", "/sales/tasks", "/sales/challenges", "/sales/challenges/:id",
         "/sales/calls", "/sales/activity", "/sales/assistant", "/sales/access-control", "/sales/more", "/sales/mentions",
+        "/sales/enquiries",
         "/sales/expenses", "/sales/expenses/new", "/sales/expenses/:id", "/sales/expenses/:id/edit",
         "/sales/profit-loss", "/sales/money", "/sales/money/add",
         "/hiring", "/employees",
@@ -35,13 +36,14 @@ describe("route registry", () => {
     );
   });
 
-  it("keeps access control and mentions outside the colleague view", () => {
+  it("keeps access control, mentions and enquiries outside the colleague view", () => {
     const scoped = appRoutes.filter((r) => r.salesScope).map((r) => r.path);
     expect(scoped.every((p) => p.startsWith("/sales"))).toBe(true);
     expect(scoped).not.toContain("/sales/access-control");
     expect(scoped).not.toContain("/sales/mentions");
     // Company money (expenses, profit & loss, the Money Tracker) is nobody's pipeline: not scoped either.
     expect(scoped.some((p) => p.includes("expenses") || p.includes("money") || p.includes("profit"))).toBe(false);
+    expect(scoped).not.toContain("/sales/enquiries");
     expect(scoped).toHaveLength(16);
   });
 });
