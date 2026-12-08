@@ -117,8 +117,11 @@ export function SalesPhoneHome({ data, name, can }: { data: SalesDashboard; name
   return (
     <>
       <HeroBar eyebrow={`${greeting()}${firstName ? `, ${firstName}` : ""}`} title="Today's Sales" right={<>
+        {/* The Money Tracker, picked out: a white button with its name, so it reads at a glance. */}
         <Link to="/sales/money" aria-label="Money Tracker" title="Money Tracker"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40 active:bg-white/30"><Wallet className="h-6 w-6" /></Link>
+          className="flex h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-primary shadow-md ring-2 ring-amber-300 active:scale-95">
+          <Wallet className="h-5 w-5" /> Money
+        </Link>
         <HeroAvatar name={name} to="/sales/more" />
       </>}>
         <div className="grid grid-cols-3 gap-2">
