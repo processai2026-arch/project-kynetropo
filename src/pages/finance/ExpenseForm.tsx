@@ -17,6 +17,7 @@ import { CategorySelect } from "./components/ExpenseBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { ActionBar, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 const EMPTY = { amount: "", date: todayIso(), time: "", category: "", description: "", notes: "", project_id: "", added_by: "" };
 
@@ -26,6 +27,7 @@ export default function ExpenseForm() {
   const editing = id ? Number(id) : null;
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { goBack, goUp } = useGoBack();
   const { userName } = useAuth();
   const phone = usePhoneApp();
   // The phone app keeps its own copy of these pages under /sales.
@@ -69,7 +71,7 @@ export default function ExpenseForm() {
       };
       const res = editing ? await opsFinanceApi.updateExpense(editing, body) : await opsFinanceApi.addExpense(body);
       toast.success(editing ? "Expense updated" : "Expense added");
-      navigate(`${base}/${res.data.id}`, { replace: true });
+      if (editing) goBack(`${base}/${editing}`); else navigate(`${base}/${res.data.id}`, { replace: true });
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -137,11 +139,11 @@ export default function ExpenseForm() {
       title={editing ? "Edit expense" : "New expense"}
       description={editing ? form.description || undefined : "Money spent — it comes off this month's profit in Finance"}
       backLabel="Expenses"
-      onBack={() => navigate(editing ? `${base}/${editing}` : base)}
-      actions={<Button variant="outline" onClick={() => navigate(base)}><List className="h-4 w-4" /> View expenses</Button>}
+      onBack={() => goBack(editing ? `${base}/${editing}` : base)}
+      actions={<Button variant="outline" onClick={() => goUp(base)}><List className="h-4 w-4" /> View expenses</Button>}
       footer={<>
         <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={editing ? "Save changes" : "Add expense"} />
-        <Button variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+        <Button variant="outline" onClick={() => goBack(editing ? `${base}/${editing}` : base)}>Cancel</Button>
       </>}
     >
       <FormLayout

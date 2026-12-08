@@ -19,6 +19,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { PITCH_TYPES, PitchDeleteDialog, PitchFormDialog, RoiText, inr } from "./components/PitchDialogs";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const QUOTE_STYLES: Record<string, string> = {
   sent:     "bg-amber-50 text-amber-700 border-amber-200",
   accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -35,6 +36,7 @@ function whereNow(l: OpsPitchLead): string {
 export default function PitchDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const [data, setData]       = useState<OpsPitch | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -194,7 +196,7 @@ export default function PitchDetail() {
 
       <PitchFormDialog open={editing} onOpenChange={setEditing} editing={data} onSaved={() => load()} />
       <PitchDeleteDialog pitch={removing ? data : null} onOpenChange={setRemoving}
-        onDeleted={() => { setRemoving(false); navigate("/pitches", { replace: true }); }} />
+        onDeleted={() => { setRemoving(false); goBack("/pitches"); }} />
     </RecordDetailPage>
   );
 }

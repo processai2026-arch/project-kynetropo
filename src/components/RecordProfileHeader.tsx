@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight, LayoutGrid, type LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useGoBack } from "@/hooks/useGoBack";
 
 import { ProfileWaves } from "@/components/ProfileWaves";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,7 +65,7 @@ export function RecordProfileHeader({
   loading,
   className,
 }: RecordProfileHeaderProps) {
-  const navigate = useNavigate();
+  const { goUp } = useGoBack();
   // The Sales app on a phone: Diamond Fencing's record screen instead.
   if (usePhoneApp()) {
     return <PhoneProfile {...{ backTo, crumb, icon: Icon, mark, eyebrow, status, title, subtitle, facts, aside, actions, loading }} />;
@@ -78,7 +79,8 @@ export function RecordProfileHeader({
         <nav data-profile-crumb="" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground" aria-label="Breadcrumb">
           <button
             type="button"
-            onClick={() => navigate(backTo)}
+            // Up to the list: a step back when the list is the page before (keeping its filters and place).
+            onClick={() => goUp(backTo)}
             className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 transition-colors hover:bg-muted/60 hover:text-foreground"
           >
             <LayoutGrid className="h-4 w-4" aria-hidden /> {backLabel}

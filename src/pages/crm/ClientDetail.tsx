@@ -38,6 +38,7 @@ import type { OpsPayment, OpsProject } from "@/types/ops";
 import { CLIENT_STAGES, HealthBadge, PriorityBadge, rupees } from "./components/crm";
 import { PAYMENT_MODES, PAYMENT_TYPES, PaymentDialog } from "./components/PaymentDialog";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const label = (options: { value: string; label: string }[], v: string) => options.find((o) => o.value === v)?.label ?? humanise(v);
 
 const OUTCOMES: Record<string, string> = {
@@ -50,6 +51,7 @@ const OUTCOMES: Record<string, string> = {
 export default function ClientDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { userName } = useAuth();
   const { can } = useSalesAccess();
   const { data: c, loading, error, reload } = useLoad(() => opsClientsApi.get(id), [id]);
@@ -354,7 +356,7 @@ export default function ClientDetail() {
             {c.sales_lead && <p>Lead {c.sales_lead.lead_code || c.sales_lead.name} goes back to being a lead.</p>}
             <p>This cannot be undone.</p>
           </div>}
-          onConfirm={async () => { await opsClientsApi.remove(c.id); navigate("/clients", { replace: true }); }}
+          onConfirm={async () => { await opsClientsApi.remove(c.id); goBack("/clients"); }}
           successMessage="Client deleted"
         />
         {c.sales_lead && (

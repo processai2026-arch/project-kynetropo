@@ -42,9 +42,8 @@ function PhoneHeader({ title, subtitle, action }: PageHeaderProps) {
     );
   }
   // Opened from a notification there is no previous screen: back goes to More, where these screens live.
-  const hasHistory = typeof window !== 'undefined' && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   return (
-    <TopBar back={hasHistory ? -1 : '/sales/more'} title={title} sub={subtitle}
+    <TopBar back="/sales/more" title={title} sub={subtitle}
       right={action ? <div className="pr-1 [&_a]:bg-white/15 [&_a]:text-white [&_button]:border-0 [&_button]:bg-white/15 [&_button]:text-white [&_button]:shadow-none">{action}</div> : undefined} />
   );
 }

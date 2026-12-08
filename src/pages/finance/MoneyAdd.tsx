@@ -11,10 +11,12 @@ import { opsFinanceApi, opsProjectsApi } from "@/lib/api/ops";
 import { errorMessage } from "@/lib/api/errors";
 import { todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { OpsPayment, OpsProject } from "@/types/ops";
+import type { OpsExpense, OpsOtherIncome, OpsPayment, OpsProject } from "@/types/ops";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { categoryLabel } from "./components/ExpenseBits";
 import { categoryColour, categoryIcon } from "./components/MoneyLook";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /*
  * Add to the Money Tracker (/sales/money/add): Expense or Income, as in the
  * Money Manager app. An expense is a tap on its category, then how much; income
@@ -31,6 +33,7 @@ const MODES: { v: OpsPayment["mode"]; l: string }[] = [{ v: "upi", l: "UPI" }, {
 export default function MoneyAdd() {
   const phone = usePhoneApp();
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { userName } = useAuth();
   const [params, setParams] = useSearchParams();
   const kind: Kind = params.get("type") === "income" ? "income" : "expense";
@@ -52,10 +55,18 @@ export default function MoneyAdd() {
   const [time, setTime] = useState(nowTime);
   const [saving, setSaving] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
+  const confirm = useConfirm();
+  // What is already recorded (from the CRM, Finance or here), to catch the same money entered twice.
+  const [payments, setPayments] = useState<OpsPayment[]>([]);
+  const [expenses, setExpenses] = useState<OpsExpense[]>([]);
+  const [otherIncome, setOtherIncome] = useState<OpsOtherIncome[]>([]);
 
   useEffect(() => {
     opsFinanceApi.expenseCategories().then((r) => setCategories(r.data ?? [])).catch(() => undefined);
     opsProjectsApi.list().then((r) => setProjects(r.data ?? [])).catch(() => undefined);
+    opsFinanceApi.payments().then((r) => setPayments(r.data ?? [])).catch(() => undefined);
+    opsFinanceApi.expenses().then((r) => setExpenses(r.data ?? [])).catch(() => undefined);
+    opsFinanceApi.otherIncome().then((r) => setOtherIncome(r.data ?? [])).catch(() => undefined);
   }, []);
 
   if (!phone) return <Navigate to={kind === "income" ? "/finance" : "/finance/expenses/new"} replace />;
@@ -74,6 +85,8 @@ export default function MoneyAdd() {
     if (kind === "income" && source === "other" && !otherSource.trim()) { toast.error("Say where the money came from"); return; }
     if (!(n > 0)) { toast.error("Enter the amount"); amountRef.current?.focus(); return; }
     if (!date) { toast.error("Enter the date"); return; }
+    const twice = alreadyRecorded(n);
+    if (twice && !(await confirm({ title: "Already recorded?", description: twice, confirmLabel: "Add it anyway", cancelLabel: "Don't add" }))) return;
     setSaving(true);
     try {
       if (kind === "expense") {
@@ -87,13 +100,43 @@ export default function MoneyAdd() {
         await opsFinanceApi.addOtherIncome({ amount: n, date, source: otherSource.trim(), notes: note.trim() || null });
         toast.success(`Income ₹${n.toLocaleString("en-IN")} added`);
       }
-      navigate(`/sales/money?month=${date.slice(0, 7)}`, { replace: true });
+      // Back to where Add was opened from (the tracker, or Home), which loads the money again.
+      goBack(`/sales/money?month=${date.slice(0, 7)}`);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setSaving(false);
     }
   };
+
+  /*
+   * The same money entered twice — a payment recorded in the CRM, then again
+   * here — counts it twice everywhere. Says what is already there, if anything.
+   */
+  function alreadyRecorded(n: number): string | null {
+    const near = (d: string, days: number) => Math.abs(new Date(`${d}T00:00:00`).getTime() - new Date(`${date}T00:00:00`).getTime()) <= days * 864e5;
+    const when = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    const rs = `₹${n.toLocaleString("en-IN")}`;
+    if (kind === "expense") {
+      const e = expenses.find((x) => Number(x.amount) === n && x.date === date && x.category.toLowerCase() === category.trim().toLowerCase());
+      return e ? `A ${categoryLabel(e.category)} expense of ${rs} on ${when(e.date)} is already there${e.description ? ` (“${e.description}”)` : ""}.` : null;
+    }
+    if (source === "project") {
+      const p = payments.find((x) => String(x.project_id) === projectId && Number(x.amount) === n && near(x.payment_date, 7));
+      if (p) return `${rs} from ${p.project_name ?? "this project"} on ${when(p.payment_date)} is already recorded${p.recorded_by ? ` by ${p.recorded_by}` : ""} — payments recorded in the CRM show here already.`;
+      const proj = projects.find((x) => String(x.id) === projectId);
+      if (proj && payType !== "amc" && Number(proj.quoted) > 0 && n > Number(proj.balance)) {
+        return `${proj.name} has only ₹${Number(proj.balance).toLocaleString("en-IN")} left to receive (₹${Number(proj.received).toLocaleString("en-IN")} of ₹${Number(proj.quoted).toLocaleString("en-IN")} is in). Is part of this already recorded?`;
+      }
+      return null;
+    }
+    const o = otherIncome.find((x) => Number(x.amount) === n && near(x.date, 7));
+    return o ? `${rs} from “${o.source}” on ${when(o.date)} is already recorded.` : null;
+  }
+
+  const project = projects.find((x) => String(x.id) === projectId);
+  const projectPayments = payments.filter((x) => String(x.project_id) === projectId).sort((a, b) => b.payment_date.localeCompare(a.payment_date));
+  const rupee = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
 
   const chip = (on: boolean) => cn("h-9 shrink-0 rounded-full px-4 text-sm font-medium", on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground");
 
@@ -151,6 +194,27 @@ export default function MoneyAdd() {
                 <option value="">Choose the project</option>
                 {projects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.client_name ? ` · ${p.client_name}` : ""}</option>)}
               </select>
+              {project && (
+                // What the project already has in: money recorded in the CRM is here already, so only new money is added.
+                <div className="rounded-xl bg-muted/60 p-3 text-sm">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div><p className="text-xs text-muted-foreground">Quoted</p><p className="font-semibold tabular-nums">{rupee(project.quoted)}</p></div>
+                    <div><p className="text-xs text-muted-foreground">Received</p><p className="font-semibold tabular-nums text-emerald-700">{rupee(project.received)}</p></div>
+                    <div><p className="text-xs text-muted-foreground">Balance</p><p className="font-semibold tabular-nums">{rupee(project.balance)}</p></div>
+                  </div>
+                  {projectPayments.length > 0 && (
+                    <ul className="mt-2 space-y-0.5 border-t pt-2 text-xs text-muted-foreground">
+                      <li className="font-medium text-foreground">Already recorded</li>
+                      {projectPayments.slice(0, 3).map((x) => (
+                        <li key={x.id} className="flex justify-between gap-2">
+                          <span>{new Date(`${x.payment_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {x.type}</span>
+                          <span className="tabular-nums">{rupee(x.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               <div className="eco-noscrollbar -mx-1 flex gap-2 overflow-x-auto px-1">{PAY_TYPES.map((t) => <button key={t.v} type="button" className={chip(payType === t.v)} onClick={() => setPayType(t.v)}>{t.l}</button>)}</div>
               <div className="eco-noscrollbar -mx-1 flex gap-2 overflow-x-auto px-1">{MODES.map((t) => <button key={t.v} type="button" className={chip(mode === t.v)} onClick={() => setMode(t.v)}>{t.l}</button>)}</div>
             </section>

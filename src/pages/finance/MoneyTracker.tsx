@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useGoBack } from "@/hooks/useGoBack";
 import { toast } from "sonner";
 import { ArrowLeft, ChevronDown, FileText, Home, ListOrdered, PieChart, Plus, Search, X } from "lucide-react";
 import { SalesLayout } from "@/components/sales/SalesLayout";
@@ -100,11 +101,30 @@ export default function MoneyTracker() {
   const [open, setOpen] = useState<Entry | null>(null);
   const { payments, expenses, other, loading, reload } = useMoney();
 
+  const location = useLocation();
+  const { goBack } = useGoBack();
+  /*
+   * Tabs and Back, as in a phone app: Charts or Reports opened from Records
+   * is one step, so Back (the arrow or the phone's) returns to Records; moving
+   * between Charts and Reports does not add steps.
+   */
+  const tabbed = !!(location.state as { tabbed?: boolean } | null)?.tabbed;
+  const openTab = (t: Tab, extra: Record<string, string | null> = {}) => {
+    const changes = { ...extra, tab: t === "records" ? null : t };
+    if (t === "records" && tabbed && Object.keys(extra).length === 0) { goBack("/sales/money"); return; }
+    if (t === tab && Object.keys(extra).length === 0) return;
+    const push = tab === "records" && t !== "records";
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      for (const [k, v] of Object.entries(changes)) { if (v === null) n.delete(k); else n.set(k, v); }
+      return n;
+    }, push ? { state: { tabbed: true } } : { replace: true, state: t === "records" ? null : location.state });
+  };
   const set = (changes: Record<string, string | null>) => setParams((p) => {
     const n = new URLSearchParams(p);
     for (const [k, v] of Object.entries(changes)) { if (v === null) n.delete(k); else n.set(k, v); }
     return n;
-  }, { replace: true });
+  }, { replace: true, state: location.state }); // a month change keeps the tab's step
 
   const entries = useMemo(() => entriesOf(payments, expenses, other), [payments, expenses, other]);
   const months = useMemo(() => {
@@ -137,7 +157,7 @@ export default function MoneyTracker() {
     <SalesLayout>
       <header className="sticky top-0 z-20 -mx-4 -mt-4 bg-gradient-to-b from-primary to-sky-600 px-2 pb-4 pt-[env(safe-area-inset-top)] text-primary-foreground shadow-sm dark:to-sky-800">
         <div className="flex h-14 items-center gap-1">
-          <button type="button" aria-label="Back" onClick={() => (tab === "reports" ? set({ tab: null }) : navigate("/sales"))} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/20">
+          <button type="button" aria-label="Back" onClick={() => (tab !== "records" ? openTab("records") : goBack("/sales"))} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/20">
             <ArrowLeft className="h-6 w-6" />
           </button>
           <h1 className="flex-1 truncate text-center !text-lg !font-bold !text-primary-foreground">Money Tracker</h1>
@@ -173,7 +193,7 @@ export default function MoneyTracker() {
               </select>
             </label>
             {/* Tap the figures for the balance screen: every month in one table. */}
-            <button type="button" onClick={() => set({ tab: "reports" })} aria-label="Total balance, month by month"
+            <button type="button" onClick={() => openTab("reports")} aria-label="Total balance, month by month"
               className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-xl py-1 text-center active:bg-white/15">
               <Figure label="Expenses" value={loading ? "…" : amt(current.spent)} />
               <Figure label="Income" value={loading ? "…" : amt(current.income)} />
@@ -196,7 +216,7 @@ export default function MoneyTracker() {
         {loading ? <Loading /> : tab === "charts" ? (
           <Charts entries={entries} months={months} month={month} kind={kind} onMonth={(m) => set({ month: m })} onKind={(k) => set({ kind: k === "income" ? "income" : null })} />
         ) : tab === "reports" ? (
-          <MonthTable months={months} onMonth={(m) => set({ month: m, tab: null })} />
+          <MonthTable months={months} onMonth={(m) => openTab("records", { month: m })} />
         ) : month === ALL && !query ? (
           <MonthTable months={months} onMonth={(m) => set({ month: m })} />
         ) : (
@@ -207,7 +227,7 @@ export default function MoneyTracker() {
       </div>
 
       <IncomeSheet entry={open} onClose={() => setOpen(null)} onDeleted={() => { setOpen(null); void reload(); }} />
-      <BottomBar tab={tab} onTab={(t) => set({ tab: t === "records" ? null : t })} addTo={`/sales/money/add${month !== ALL && month !== thisMonth() ? `?date=${month}-01` : ""}`} />
+      <BottomBar tab={tab} onTab={(t) => openTab(t)} addTo={`/sales/money/add${month !== ALL && month !== thisMonth() ? `?date=${month}-01` : ""}`} />
     </SalesLayout>
   );
 }
@@ -448,6 +468,8 @@ function IncomeSheet({ entry, onClose, onDeleted }: { entry: Entry | null; onClo
 
 /** The tracker's own tabs, with the big + in the middle and the way back to the Sales app. */
 function BottomBar({ tab, onTab, addTo }: { tab: Tab; onTab: (t: Tab) => void; addTo: string }) {
+  // "Sales" steps back to Home when Home opened the tracker, rather than stacking another Home.
+  const { goUp } = useGoBack();
   const item = (t: Tab, label: string, Icon: typeof Home) => (
     <button type="button" onClick={() => onTab(t)} aria-current={tab === t ? "page" : undefined}
       className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-xs", tab === t ? "font-semibold text-primary" : "font-medium text-muted-foreground")}>
@@ -465,7 +487,7 @@ function BottomBar({ tab, onTab, addTo }: { tab: Tab; onTab: (t: Tab) => void; a
           </Link>
         </div>
         {item("reports", "Reports", FileText)}
-        <Link to="/sales" className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground">
+        <Link to="/sales" onClick={(e) => { e.preventDefault(); goUp("/sales"); }} className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground">
           <Home className="h-6 w-6" />Sales
         </Link>
       </div>

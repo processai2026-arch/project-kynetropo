@@ -18,10 +18,12 @@ import { categoryLabel, timeLabel } from "./components/ExpenseBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { ActionBar, Block, Loading, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /** One expense: what, how much, when, what it is booked to, and notes. */
 export default function ExpenseDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const phone = usePhoneApp();
   // The phone app keeps its own copy of these pages under /sales.
   const base = phone ? "/sales/expenses" : "/finance/expenses";
@@ -57,7 +59,7 @@ export default function ExpenseDetail() {
           destructive
           confirmLabel="Delete expense"
           description={<p>{rupees(e.amount)} on {formatDate(e.date)} ({categoryLabel(e.category)}). It comes out of Finance and this month's profit goes up by as much.</p>}
-          onConfirm={async () => { await opsFinanceApi.deleteExpense(e.id); navigate(base, { replace: true }); }}
+          onConfirm={async () => { await opsFinanceApi.deleteExpense(e.id); goBack(base); }}
           successMessage="Expense deleted"
         />
   );

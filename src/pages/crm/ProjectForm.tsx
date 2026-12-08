@@ -14,6 +14,7 @@ import { HEALTH_OPTIONS, PRIORITY_OPTIONS } from "./components/crm";
 import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, draftBreakdown, yearAfter, type AmcDraft } from "@/pages/finance/components/AmcDialogs";
 import { rupees } from "@/pages/crm/components/crm";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const EMPTY = {
   project_code: "",
   name: "",
@@ -34,6 +35,7 @@ export default function ProjectForm() {
   const editing = id ? Number(id) : null;
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { goBack, goUp } = useGoBack();
   const [form, setForm] = useState({ ...EMPTY, client_id: params.get("client") ?? "" });
   const [clients, setClients] = useState<OpsClient[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -112,7 +114,7 @@ export default function ProjectForm() {
       const res = editing ? await opsProjectsApi.update(editing, body) : await opsProjectsApi.create(body);
       const amcSaved = sendAmc && amc.plan && amc.plan !== "none" ? ` · AMC ${rupees(draftBreakdown(amc).total)} a year` : "";
       toast.success((editing ? "Project updated" : `Project ${res.data.project_code ?? ""} created`) + amcSaved);
-      navigate(`/projects/${res.data.id}`, { replace: true });
+      if (editing) goBack(`/projects/${editing}`); else navigate(`/projects/${res.data.id}`, { replace: true });
     } catch (e) {
       const message = errorMessage(e);
       if (/Project ID/i.test(message)) setErrors({ project_code: message });
@@ -130,11 +132,11 @@ export default function ProjectForm() {
       title={editing ? "Edit project" : "New project"}
       description={editing ? form.name || undefined : "Work quoted for a client"}
       backLabel="Projects"
-      onBack={() => navigate(editing ? `/projects/${editing}` : "/projects")}
-      actions={<Button variant="outline" onClick={() => navigate("/projects")}><List className="h-4 w-4" /> View projects</Button>}
+      onBack={() => goBack(editing ? `/projects/${editing}` : "/projects")}
+      actions={<Button variant="outline" onClick={() => goUp("/projects")}><List className="h-4 w-4" /> View projects</Button>}
       footer={<>
         <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={editing ? "Save changes" : "Create project"} />
-        <Button variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+        <Button variant="outline" onClick={() => goBack(editing ? `/projects/${editing}` : "/projects")}>Cancel</Button>
       </>}
     >
       <FormLayout

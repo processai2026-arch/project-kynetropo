@@ -328,8 +328,8 @@ export default function SalesLeadDetail() {
   };
 
   // Opened from a notification or a link there is no previous screen: back goes to the leads.
-  const hasHistory = typeof window !== "undefined" && ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
-  const back = hasHistory ? -1 : "/sales/leads";
+  // Back steps back to wherever the lead was opened from; the list when opened from a notification.
+  const back = "/sales/leads";
 
   if (phone && (loading || error || !lead)) {
     return (

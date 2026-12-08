@@ -17,6 +17,7 @@ import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, yearAfter, type
 import type { SalesLead } from "@/types/sales";
 import { CLIENT_STAGES as CLIENT_STAGE_NAMES } from "@/pages/crm/components/crm";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Convert a lead into a customer (/sales/leads/:id/convert) — a page, not a
  * popup. The customer details are checked on the way in (a lead is captured in
@@ -42,6 +43,7 @@ export default function SalesLeadConvert() {
   const { id } = useParams();
   const leadId = Number(id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const phone = usePhoneApp();
   const [lead, setLead] = useState<SalesLead | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,7 +81,7 @@ export default function SalesLeadConvert() {
   // The leading icons come with the computer's form styles; the phone keeps plain boxes.
   const withIcon = (icon: LucideIcon, input: ReactNode) => (phone ? input : <IconInput icon={icon}>{input}</IconInput>);
   const set = (k: keyof ConvertLeadBody, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
-  const back = () => navigate(`/sales/leads/${leadId}`);
+  const back = () => goBack(`/sales/leads/${leadId}`);
   const converted = lead?.status === "converted";
 
   // The AMC usually starts at delivery: take the deadline when the plan is first chosen.
@@ -115,7 +117,7 @@ export default function SalesLeadConvert() {
       const res = await salesLeadsApi.convert(leadId, body);
       toast.success(res.reused_existing_client ? "Linked to the customer that already existed"
         : res.project_id ? "Customer and project created" : "Customer created");
-      navigate(`/sales/leads/${leadId}`, { replace: true });
+      goBack(`/sales/leads/${leadId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not convert the lead");
     } finally {

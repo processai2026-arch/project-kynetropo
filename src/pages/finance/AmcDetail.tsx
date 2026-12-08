@@ -21,10 +21,12 @@ import type { OpsAmcPayment } from "@/types/ops";
 import { AmcCollectDialog, AmcSheetDialog, AmcStatusBadge, AmcUsageDialog, dueText } from "./components/AmcDialogs";
 import { AmcContractTable, AmcPaymentsTable, AmcPriceTable, AmcRevertDialog } from "./components/AmcTables";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /** One AMC: what is due, collecting it, reverting a collection, and every year's payment. */
 export default function AmcDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { data: a, loading, error, reload } = useLoad(() => opsAmcApi.get(id), [id]);
   const [collecting, setCollecting] = useState(false);
   const [tab, setTab] = useUrlTab(["overview", "price", "payments"] as const, "overview");
@@ -130,7 +132,7 @@ export default function AmcDetail() {
             {a.client_name} · {a.project_name}, {rupees(a.amount)} a year.
             {!a.renewed && a.payment_id ? " Its first-year payment is taken out of Finance too." : " Payments already recorded stay in Finance."}
           </p>}
-          onConfirm={async () => { await opsAmcApi.remove(a.id); navigate("/amc", { replace: true }); }}
+          onConfirm={async () => { await opsAmcApi.remove(a.id); goBack("/amc"); }}
           successMessage="AMC deleted"
         />
       </>}

@@ -12,6 +12,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ConfirmProvider } from "@/components/ConfirmDialog";
 import { SalesViewAsProvider, SalesScope } from "@/hooks/useSalesViewAs";
 import { appRoutes } from "@/routes";
+import { HistoryTracker } from "@/hooks/useGoBack";
 import NotFound from "./pages/NotFound";
 
 const Login = lazy(() => import("./pages/Login"));
@@ -74,7 +75,7 @@ function ProtectedRoutes() {
 function SkinFollowsRoute() {
   const { pathname } = useLocation();
   useEffect(() => { applySkin(pathname); }, [pathname]);
-  return null;
+  return <HistoryTracker />;
 }
 
 function LoginRoute() {

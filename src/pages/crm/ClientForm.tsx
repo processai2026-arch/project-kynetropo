@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/api/errors";
 import type { OpsPitch } from "@/types/ops";
 import { HEALTH_OPTIONS } from "./components/crm";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const EMPTY = {
   client_code: "",
   name: "",
@@ -33,6 +34,7 @@ export default function ClientForm() {
   const { id } = useParams();
   const editing = id ? Number(id) : null;
   const navigate = useNavigate();
+  const { goBack, goUp } = useGoBack();
   const [form, setForm] = useState(EMPTY);
   const [pitches, setPitches] = useState<OpsPitch[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -81,7 +83,8 @@ export default function ClientForm() {
       };
       const res = editing ? await opsClientsApi.update(editing, body) : await opsClientsApi.create(body);
       toast.success(editing ? "Client updated" : `Client ${res.data.client_code ?? ""} added`);
-      navigate(`/clients/${res.data.id}`, { replace: true });
+      // An edit returns to where it was opened from; a new client opens in place of the form.
+      if (editing) goBack(`/clients/${editing}`); else navigate(`/clients/${res.data.id}`, { replace: true });
     } catch (e) {
       const message = errorMessage(e);
       if (/Client ID/i.test(message)) setErrors({ client_code: message });
@@ -97,11 +100,11 @@ export default function ClientForm() {
       title={editing ? "Edit client" : "New client"}
       description={editing ? form.name || undefined : "A customer the team is working with"}
       backLabel="Clients"
-      onBack={() => navigate(editing ? `/clients/${editing}` : "/clients")}
-      actions={<Button variant="outline" onClick={() => navigate("/clients")}><List className="h-4 w-4" /> View clients</Button>}
+      onBack={() => goBack(editing ? `/clients/${editing}` : "/clients")}
+      actions={<Button variant="outline" onClick={() => goUp("/clients")}><List className="h-4 w-4" /> View clients</Button>}
       footer={<>
         <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={editing ? "Save changes" : "Add client"} />
-        <Button variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+        <Button variant="outline" onClick={() => goBack(editing ? `/clients/${editing}` : "/clients")}>Cancel</Button>
       </>}
     >
       <FormLayout

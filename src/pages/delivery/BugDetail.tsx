@@ -20,6 +20,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { PaginationBar } from "@/components/PaginationBar";
 import { usePaged } from "@/hooks/usePaged";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const priorityStyles: Record<string, string> = {
   p0_critical: "bg-red-50 text-red-600 border-red-200",
   p1_high:     "bg-amber-50 text-amber-600 border-amber-200",
@@ -58,6 +59,7 @@ type BugDetail = OpsBug & {
 export default function BugDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const [bug, setBug]           = useState<BugDetail | null>(null);
   const [loading, setLoading]   = useState(true);
   const [comment, setComment]   = useState("");
@@ -182,7 +184,7 @@ export default function BugDetail() {
     <RecordDetailPage>
       {/* Header */}
       <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0 mt-0.5">
+        <Button variant="ghost" size="icon" onClick={() => goBack("/bugs")} aria-label="Back" className="shrink-0 mt-0.5">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1 min-w-0">

@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useGoBack } from "@/hooks/useGoBack";
 import { ArrowLeft, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -30,13 +31,18 @@ export function usePhoneApp(): boolean {
 /** Good morning / afternoon / evening, by the phone's clock. */
 export const greeting = (d = new Date()) => d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening";
 
-/** The bar on top of an inner screen: back arrow (a path, or -1 for the previous screen), title, buttons on the right. */
-export function TopBar({ title, sub, back = -1, right }: { title: ReactNode; sub?: ReactNode; back?: string | number | null; right?: ReactNode }) {
-  const navigate = useNavigate();
+/**
+ * The bar on top of an inner screen: back arrow, title, buttons on the right.
+ * The arrow steps back like the phone's back button; `back` is where it goes
+ * when there is nothing to step back to (opened from a notification). A
+ * function takes over the arrow entirely.
+ */
+export function TopBar({ title, sub, back = "/sales", right }: { title: ReactNode; sub?: ReactNode; back?: string | number | (() => void) | null; right?: ReactNode }) {
+  const { goBack } = useGoBack();
   return (
     <header className="sticky top-0 z-20 -mx-4 -mt-4 mb-3 flex min-h-14 items-center gap-1 bg-primary px-2 pt-[env(safe-area-inset-top)] text-primary-foreground shadow-sm">
       {back !== null ? (
-        <button type="button" aria-label="Back" onClick={() => (typeof back === "number" ? navigate(back) : navigate(back))}
+        <button type="button" aria-label="Back" onClick={() => (typeof back === "function" ? back() : goBack(typeof back === "string" ? back : "/sales"))}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:bg-white/20">
           <ArrowLeft className="h-6 w-6" />
         </button>

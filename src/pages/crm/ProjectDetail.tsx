@@ -33,11 +33,13 @@ import { PAYMENT_MODES, PAYMENT_TYPES, PaymentDialog } from "./components/Paymen
 import { AmcCollectDialog, AmcSheetDialog, AmcUsageDialog } from "@/pages/finance/components/AmcDialogs";
 import { AmcPanel } from "@/pages/finance/components/AmcTables";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const label = (options: { value: string; label: string }[], v: string) => options.find((o) => o.value === v)?.label ?? humanise(v);
 
 export default function ProjectDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { userName } = useAuth();
   const { data: p, loading, error, reload } = useLoad(() => opsProjectsApi.get(id), [id]);
   const [searchParams] = useSearchParams();
@@ -282,7 +284,7 @@ export default function ProjectDetail() {
           destructive
           confirmLabel="Delete project"
           description={<p>This permanently deletes the project with its {payments.length} payment{payments.length === 1 ? "" : "s"} ({rupees(p.received)}), bugs, meetings, notes and credentials. Finance drops the payments. The client stays. This cannot be undone.</p>}
-          onConfirm={async () => { await opsProjectsApi.remove(p.id); navigate("/projects", { replace: true }); }}
+          onConfirm={async () => { await opsProjectsApi.remove(p.id); goBack("/projects"); }}
           successMessage="Project deleted"
         />
       </>}

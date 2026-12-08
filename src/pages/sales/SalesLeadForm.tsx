@@ -20,6 +20,7 @@ import { useTeamMembers, namesakeHint } from "@/hooks/useTeamMembers";
 import { PersonSelect, QuickDates, dateAhead } from "@/components/sales/FollowupBits";
 import type { LeadStatus, LeadTemperature, SalesLead } from "@/types/sales";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Add a lead (/sales/leads/new) or edit one (/sales/leads/:id/edit) — a page,
  * not a popup, as in Eco Sudar and Diamond Fencing. Every field, on the phone
@@ -76,6 +77,7 @@ export default function SalesLeadForm() {
   const { id } = useParams();
   const editingId = id ? Number(id) : null;
   const navigate = useNavigate();
+  const { goBack, goUp } = useGoBack();
   const phone = usePhoneApp();
   const { can } = useSalesAccess();
   const canAssign = can("sales.leads.assign");
@@ -116,7 +118,7 @@ export default function SalesLeadForm() {
   const withIcon = (icon: LucideIcon, input: ReactNode) => (phone ? input : <IconInput icon={icon}>{input}</IconInput>);
   const set = (k: keyof typeof EMPTY, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const lockedStage = !!lead && LIFECYCLE.includes(lead.status);
-  const back = () => navigate(editingId ? `/sales/leads/${editingId}` : "/sales/leads");
+  const back = () => goBack(editingId ? `/sales/leads/${editingId}` : "/sales/leads");
 
   const save = async () => {
     const local: Record<string, string> = {};
@@ -156,7 +158,7 @@ export default function SalesLeadForm() {
       }
       const saved = editingId ? await salesLeadsApi.update(editingId, body) : await salesLeadsApi.create(body);
       toast.success(editingId ? "Lead updated" : `Lead ${saved.lead_code ?? ""} added`);
-      navigate(`/sales/leads/${saved.id}`, { replace: true });
+      if (editingId) goBack(`/sales/leads/${editingId}`); else navigate(`/sales/leads/${saved.id}`, { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : `Could not ${editingId ? "update" : "add"} the lead`);
     } finally {
@@ -313,7 +315,7 @@ export default function SalesLeadForm() {
         description={editingId ? [lead?.lead_code, form.company || form.name].filter(Boolean).join(" · ") || undefined : "Someone who may become a customer"}
         backLabel={editingId ? "Lead" : "Leads"}
         onBack={back}
-        actions={<Button variant="outline" onClick={() => navigate("/sales/leads")}><List className="h-4 w-4" /> View leads</Button>}
+        actions={<Button variant="outline" onClick={() => goUp("/sales/leads")}><List className="h-4 w-4" /> View leads</Button>}
         footer={<>
           <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={label} />
           <Button variant="outline" onClick={back}>Cancel</Button>

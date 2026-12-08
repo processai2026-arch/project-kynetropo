@@ -11,6 +11,7 @@ import { ViewAsBanner } from "@/components/sales/ViewAsSwitcher";
 import { AppDestroyedGate } from "@/components/sales/challenge/AppDestroyedGate";
 import { salesFollowupsApi } from "@/lib/api/sales";
 import { isPhoneTab } from "@/components/phone/PhoneKit";
+import { useGoBack } from "@/hooks/useGoBack";
 
 /**
  * The phone app's tabs (Diamond Fencing's design): five, so every label fits — Home, Leads,
@@ -29,7 +30,10 @@ const TABS = [
 ] as const;
 
 export function SalesBottomTabs() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { can } = useSalesAccess();
   const [due, setDue] = useState(0);
   const canFollowups = can("sales.followups.view");
@@ -44,6 +48,19 @@ export function SalesBottomTabs() {
   }, [pathname, canFollowups]);
 
   const visible = TABS.filter((t) => t.permission === null || can(t.permission));
+
+  /*
+   * Back across the tabs works as in Android apps: a tab opened from Home is
+   * one step, so Back returns to Home (and then leaves the app), instead of
+   * retracing every tab tapped. Tapping the open tab scrolls it to the top.
+   */
+  const fromHome = !!(location.state as { fromHome?: boolean } | null)?.fromHome;
+  const openTab = (to: string, active: boolean) => {
+    if (active) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (to === "/sales") { if (fromHome) goBack("/sales"); else navigate("/sales"); return; }
+    if (pathname === "/sales") navigate(to, { state: { fromHome: true } });
+    else navigate(to, { replace: true, state: fromHome ? { fromHome: true } : null });
+  };
   if (visible.length <= 1 || !isPhoneTab(pathname)) return null;
 
   return (
@@ -60,6 +77,7 @@ export function SalesBottomTabs() {
             <li key={tab.to}>
               <Link
                 to={tab.to}
+                onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openTab(tab.to, active); }}
                 aria-current={active ? "page" : undefined}
                 className={cn("flex min-h-16 flex-col items-center justify-center gap-1 text-xs",
                   active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}

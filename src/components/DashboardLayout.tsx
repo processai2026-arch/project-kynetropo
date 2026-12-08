@@ -9,6 +9,7 @@ import { ChatWidget } from "@/components/ChatWidget";
 import { ModulesDialog } from "@/components/ModulesDialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PullIndicator, usePullToRefresh } from "@/components/phone/PullToRefresh";
+import { useBackClosesPopups, useScrollMemory } from "@/components/phone/BackHandlers";
 
 interface DashboardLayoutContextType {
   modulesDialogOpen: boolean;
@@ -32,9 +33,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
    * and the page is rendered on its own. Desktop is completely unaffected.
    */
   const salesAppShell = isMobile && pathname.startsWith("/sales");
-  // The phone app reloads on a pull from the top, and every screen opens at its top (Diamond Fencing's shell).
+  // The phone app reloads on a pull from the top (Diamond Fencing's shell).
   const pull = usePullToRefresh(salesAppShell);
-  useEffect(() => { if (salesAppShell) window.scrollTo(0, 0); }, [pathname, salesAppShell]);
+  // A new screen opens at its top; Back returns to where you were on the last one.
+  useScrollMemory();
+  // On a phone, Back closes an open sheet or dialog before it leaves the page.
+  useBackClosesPopups(isMobile);
   // Once the phone app is open and idle, fetch its other screens' code, so a
   // tap on a tab or the Money Tracker opens at once instead of loading first.
   useEffect(() => {

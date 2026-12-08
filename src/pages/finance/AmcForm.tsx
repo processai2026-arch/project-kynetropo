@@ -13,6 +13,7 @@ import { rupees } from "@/pages/crm/components/crm";
 import type { OpsAmcRecord, OpsClient, OpsProject } from "@/types/ops";
 import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, draftBreakdown, type AmcDraft } from "./components/AmcDialogs";
 
+import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Add an AMC (/amc/new, ?project_id= for a project's) or edit one
  * (/amc/:id/edit) as a page, so the whole form scrolls with the page.
@@ -24,6 +25,7 @@ export default function AmcForm() {
   const [params] = useSearchParams();
   const back = params.get("back");
   const navigate = useNavigate();
+  const { goBack, goUp } = useGoBack();
   const { userName } = useAuth();
 
   const [amc, setAmc] = useState<OpsAmcRecord | null>(null);
@@ -62,7 +64,12 @@ export default function AmcForm() {
   const clientProjects = clientId ? projects.filter((p) => String(p.client_id) === clientId) : projects;
   const fixedProject = amc ? { name: amc.project_name ?? "", code: amc.project_code, client: amc.client_name } : null;
   const total = draft.plan && draft.plan !== "none" ? draftBreakdown(draft).total : 0;
-  const leave = (savedId?: number) => navigate(back || (savedId ? `/amc/${savedId}` : "/amc"), { replace: true });
+  // Back to where the form was opened from; a new AMC opens in place of the form, a removed one goes to the list.
+  const leave = (savedId?: number) => {
+    if (!savedId) navigate(back || "/amc", { replace: true });
+    else if (editingId || back) goBack(back || `/amc/${savedId}`);
+    else navigate(`/amc/${savedId}`, { replace: true });
+  };
 
   const save = async () => {
     if (problem) { toast.error(problem); return; }
@@ -91,12 +98,12 @@ export default function AmcForm() {
       title={editingId ? "Edit AMC" : "New AMC"}
       description={fixedProject ? `${fixedProject.client ?? ""} · ${fixedProject.code ? `${fixedProject.code} · ` : ""}${fixedProject.name}` : "Yearly maintenance for a project — separate from its quoted amount"}
       backLabel={back ? "Back" : "AMC"}
-      onBack={() => navigate(back || (editingId ? `/amc/${editingId}` : "/amc"))}
-      actions={<Button variant="outline" onClick={() => navigate("/amc")}><List className="h-4 w-4" /> View AMCs</Button>}
+      onBack={() => goBack(back || (editingId ? `/amc/${editingId}` : "/amc"))}
+      actions={<Button variant="outline" onClick={() => goUp("/amc")}><List className="h-4 w-4" /> View AMCs</Button>}
       footer={<>
         <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading || problem !== null}
           label={removing ? "Remove AMC" : editingId ? "Save AMC" : "Add AMC"} />
-        <Button variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
+        <Button variant="outline" onClick={() => goBack(back || (editingId ? `/amc/${editingId}` : "/amc"))}>Cancel</Button>
         {problem && !loading && <span className="text-sm text-muted-foreground">{problem}</span>}
       </>}
     >

@@ -15,12 +15,14 @@ import { rupees } from "@/pages/crm/components/crm";
 import { PAYMENT_MODES, PAYMENT_TYPES, PaymentDialog } from "@/pages/crm/components/PaymentDialog";
 import { AmcContractTable } from "./components/AmcTables";
 
+import { useGoBack } from "@/hooks/useGoBack";
 const label = (options: { value: string; label: string }[], v: string) => options.find((o) => o.value === v)?.label ?? humanise(v);
 
 /** One payment: who paid, for what, how, and what it did to the project (or AMC). */
 export default function PaymentDetail() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const { goBack } = useGoBack();
   const { data: p, loading, error, reload } = useLoad(() => opsFinanceApi.payment(id), [id]);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -133,7 +135,7 @@ export default function PaymentDetail() {
               ? (p.amc_current ? "The AMC goes back to how it was before this was collected." : "The AMC itself is not changed.")
               : "The project's received amount goes down and its balance goes back up."}
           </p>}
-          onConfirm={async () => { await opsFinanceApi.deletePayment(p.id); navigate("/finance?tab=payments", { replace: true }); }}
+          onConfirm={async () => { await opsFinanceApi.deletePayment(p.id); goBack("/finance?tab=payments"); }}
           successMessage="Payment deleted"
         />
       </>}
