@@ -37,6 +37,12 @@ $_allowedOrigins[] = 'http://localhost:8081';
 $_allowedOrigins[] = 'https://krish-agencies.kynetropo.com';
 $_allowedOrigins[] = 'http://localhost:5173';          // local dev
 $_allowedOrigins[] = 'https://project.kynetropo.com';
+// The public websites' enquiry form (api/routes/74_website_enquiries.php) accepts
+// exactly these origins plus local dev, without credentials. No other route does.
+if (preg_match('#^(/api)?/public/enquiries/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH))) {
+    $_allowedOrigins = ['https://kynetropo.com', 'https://www.kynetropo.com', 'https://portfolio.kynetropo.com',
+        'http://localhost:8080', 'http://localhost:8081', 'http://localhost:5173'];
+}
 $_requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $_corsHeader = in_array($_requestOrigin, $_allowedOrigins, true) ? $_requestOrigin : ($_allowedOrigins[0] ?? 'https://api.kynetropo.com');
 header('Access-Control-Allow-Origin: ' . $_corsHeader);

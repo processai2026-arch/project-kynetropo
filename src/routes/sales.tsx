@@ -19,6 +19,7 @@ const SalesTasks = lazy(() => import("@/pages/sales/SalesTasks"));
 const SalesMore = lazy(() => import("@/pages/sales/SalesMore"));
 const SalesAssistant = lazy(() => import("@/pages/sales/SalesAssistant"));
 const SalesMentions = lazy(() => import("@/pages/sales/SalesMentions"));
+const SalesEnquiries = lazy(() => import("@/pages/sales/SalesEnquiries"));
 // The company's expenses, in the phone app too (the same pages, laid out for a phone).
 const Expenses = lazy(() => import("@/pages/finance/Expenses"));
 const ExpenseDetail = lazy(() => import("@/pages/finance/ExpenseDetail"));
@@ -48,6 +49,8 @@ export const routes: RouteDef[] = [
   // Deliberately outside SalesScope: your mentions are yours, and looking at a
   // colleague's work does not mean reading their post.
   { path: "/sales/mentions", element: SalesMentions },
+  // Website enquiries belong to the team, not to one person: outside SalesScope too.
+  { path: "/sales/enquiries", element: SalesEnquiries },
   // Company money, not a salesperson's pipeline: outside SalesScope too.
   { path: "/sales/expenses", element: Expenses },
   { path: "/sales/expenses/new", element: ExpenseForm },

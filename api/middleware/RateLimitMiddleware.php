@@ -44,6 +44,16 @@ class RateLimitMiddleware
         );
     }
 
+    /**
+     * A named limit on any key (a client IP, a hashed email): $max hits per
+     * $window seconds. Same storage and 429 answer as the limits above; the key
+     * goes in the 45-character ip column.
+     */
+    public static function limit(string $key, string $bucket, int $max, int $window): void
+    {
+        self::check(substr($key, 0, 45), $bucket, $max, $window);
+    }
+
     private static function check(string $ip, string $bucket, int $max, int $window): void
     {
         $windowStart = time() - $window;

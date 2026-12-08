@@ -21,6 +21,7 @@
 | `71_sales.php` | Sales module, Sales AI assistant, push notifications, ops reports |
 | `72_search.php` | Global search |
 | `73_sales_ai_actions.php` | CRM and invoice routes that only the Sales AI assistant calls (see `api/ai/sales-endpoint-catalog.json`) |
+| `74_website_enquiries.php` | Public website enquiry form and Cal.com webhook (`/public/enquiries`), and the sales Enquiries screen (`/admin/sales/enquiries`) |
 
 Only the routes the web app calls are registered. Dead code was removed in one pass: 78 controllers, 42 models, 8 services, and 2 helpers that were not referenced by any route were deleted. What remains: 38 controllers, 21 models, 5 services, 9 helpers.
 
