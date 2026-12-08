@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
@@ -13,6 +13,7 @@ import { ConfirmProvider } from "@/components/ConfirmDialog";
 import { SalesViewAsProvider, SalesScope } from "@/hooks/useSalesViewAs";
 import { appRoutes } from "@/routes";
 import { HistoryTracker } from "@/hooks/useGoBack";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import NotFound from "./pages/NotFound";
 
 const Login = lazy(() => import("./pages/Login"));
@@ -39,6 +40,20 @@ function PageLoader() {
   );
 }
 
+/**
+ * A "sales" user has the Sales app only: any other page (the ERP dashboard at
+ * "/", Clients, Finance…) sends them to /sales. The server refuses those
+ * pages' data for them as well; this keeps them from landing on an empty page.
+ */
+function SalesOnlyGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { salesOnly, loading } = useSalesOnly();
+  if (pathname === "/sales" || pathname.startsWith("/sales/")) return <>{children}</>;
+  if (loading) return <PageLoader />;
+  if (salesOnly) return <Navigate to="/sales" replace />;
+  return <>{children}</>;
+}
+
 function ProtectedRoutes() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
@@ -59,6 +74,7 @@ function ProtectedRoutes() {
   return (
     <DashboardLayout>
       <Suspense fallback={<PageLoader />}>
+        <SalesOnlyGate>
         <Routes>
           {/* Each module declares its pages in src/routes/<module>.tsx. */}
           {appRoutes.map(({ path, element: Page, salesScope }) => (
@@ -66,6 +82,7 @@ function ProtectedRoutes() {
           ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </SalesOnlyGate>
       </Suspense>
     </DashboardLayout>
   );

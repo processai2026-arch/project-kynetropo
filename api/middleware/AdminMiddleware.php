@@ -16,16 +16,43 @@ class AdminMiddleware
             Response::error('Admin access required', 403);
         }
 
+        $staffRole = self::staffRole($request);
+
+        // A "sales" user has the Sales app and nothing else (leads, follow-ups,
+        // meetings… and the company's money, which the app shows). The rest of
+        // the ERP (clients, projects, AMC, bugs, hiring, users, settings) is refused.
+        if ($staffRole === 'sales' && !self::salesAppAllows($request->method(), $request->path())) {
+            self::auditDenied($request, $guard, 'sales_app_only');
+            Response::error('This account can use the Sales app only', 403);
+        }
+
         $allowedRoles = self::rolesFromGuard($guard);
         if (empty($allowedRoles)) {
             return;
         }
 
-        $staffRole = self::staffRole($request);
         if (!$staffRole || !in_array($staffRole, $allowedRoles, true)) {
             self::auditDenied($request, $guard, $staffRole ?: 'missing_role');
             Response::error('Admin role not permitted. Required: ' . implode(', ', $allowedRoles), 403);
         }
+    }
+
+    /**
+     * What the Sales app calls. Anything else is ERP and refused for "sales".
+     * Clients, projects and settings are read-only for them: the client and
+     * project lists fill pickers (quick add, adding an expense or a payment),
+     * and settings carry the company's name and logo for quotations.
+     */
+    public static function salesAppAllows(string $method, string $path): bool
+    {
+        if (preg_match('#^/admin/(sales|sales-ai|push|notifications)(/|$)#', $path)) {
+            return true;
+        }
+        if (preg_match('#^/admin/ops/finance/#', $path)) {
+            return true;
+        }
+        $read = $method === 'GET' || $method === 'HEAD';
+        return $read && preg_match('#^/admin/(ops/clients|ops/projects)(/\d+)?$|^/admin/settings$#', $path) === 1;
     }
 
     public static function validStaffRoles(): array

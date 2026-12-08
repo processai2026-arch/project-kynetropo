@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/sidebar";
 import { useActiveModule } from "@/hooks/useActiveModule";
 import { BrandLogo } from "@/components/BrandLogo";
-import { activeItemUrl, routeSection, sectionIcons, sections, type MenuItem } from "@/lib/navigation";
+import { activeItemUrl, routeSection, salesOnlySections, sectionIcons, sections, type MenuItem } from "@/lib/navigation";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
 
@@ -110,6 +111,8 @@ export function AppSidebar() {
   // Route, then last-used, then CRM — the rule lives in the hook, because the
   // header names this same module and the two must not answer separately.
   const activeSection = useActiveModule();
+  // A "sales" user's menu is the Sales app only (see salesOnlySections).
+  const { salesOnly } = useSalesOnly();
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   // Collapsed rail: the module whose pages are showing beside it on hover.
   const [flyout, setFlyout] = useState<string | null>(null);
@@ -118,7 +121,7 @@ export function AppSidebar() {
     if (isMobile) setOpenMobile(false);
   };
 
-  const modules = useMemo(() => sections.filter((m) => !NOT_MODULES.has(m.label)), []);
+  const modules = useMemo(() => (salesOnly ? salesOnlySections : sections.filter((m) => !NOT_MODULES.has(m.label))), [salesOnly]);
   const here = routeSection(location.pathname)?.label ?? null;
   const isOpen = (label: string) => opened[label] ?? label === here;
   // One module open at a time: opening one closes the rest.
@@ -225,7 +228,9 @@ export function AppSidebar() {
     );
   });
 
-  const section = !allModules && activeSection && !NOT_MODULES.has(activeSection.label) ? activeSection : null;
+  const section = allModules ? null
+    : salesOnly ? salesOnlySections[0]
+    : activeSection && !NOT_MODULES.has(activeSection.label) ? activeSection : null;
   const sectionActive = section ? activeItemUrl(location.pathname, section.items) : null;
 
   return (
@@ -249,13 +254,15 @@ export function AppSidebar() {
         the rest. overflow-y is forced back on; no scrollbar is drawn.
       */}
       <SidebarContent className="eco-noscrollbar group-data-[collapsible=icon]:!overflow-y-auto group-data-[collapsible=icon]:overscroll-contain">
-        <SidebarGroup className={cn(COLLAPSED_GROUP_PAD, "pt-3")}>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {pageLink({ title: "Dashboard", url: "/", icon: Home }, location.pathname === "/" ? "/" : null, IDLE_LINK, "h-5 w-5 shrink-0")}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {!salesOnly && (
+          <SidebarGroup className={cn(COLLAPSED_GROUP_PAD, "pt-3")}>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {pageLink({ title: "Dashboard", url: "/", icon: Home }, location.pathname === "/" ? "/" : null, IDLE_LINK, "h-5 w-5 shrink-0")}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         {allModules && (
           <>

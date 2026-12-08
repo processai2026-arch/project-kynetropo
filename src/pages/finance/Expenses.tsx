@@ -13,6 +13,7 @@ import { ScrollableX } from "@/components/ui/scrollable-x";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { Avatar, Chips, Empty, Fab, List, Loading, Row, SearchBox, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { usePagedRows } from "@/hooks/usePagedRows";
 import { opsFinanceApi } from "@/lib/api/ops";
 import { formatDate } from "@/lib/format";
@@ -88,7 +89,9 @@ export default function Expenses() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [shown]);
   const period = month === ALL ? "All time" : monthLabel(month);
-  const base = phone ? "/sales/expenses" : "/finance/expenses";
+  // A "sales" user has the Sales app only, on a computer too: its copies under /sales.
+  const { salesOnly } = useSalesOnly();
+  const base = phone || salesOnly ? "/sales/expenses" : "/finance/expenses";
 
   if (phone) {
     // Newest month first, each month its own list with its total.

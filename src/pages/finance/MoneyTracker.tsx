@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, ChevronDown, FileText, Home, ListOrdered, PieChart, Plus, Search, X } from "lucide-react";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { Empty, Loading, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -91,6 +92,7 @@ function EntryIcon({ entry, size = "md" }: { entry: Entry; size?: "md" | "lg" })
 
 export default function MoneyTracker() {
   const phone = usePhoneApp();
+  const { salesOnly, loading: roleLoading } = useSalesOnly();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "records";
@@ -145,7 +147,9 @@ export default function MoneyTracker() {
     if (next) set({ month: next.month });
   };
 
-  if (!phone) return <Navigate to="/finance/profit-loss" replace />;
+  // On a computer, wait for the role: a sales user goes to the /sales copy.
+  if (!phone && roleLoading) return <Loading />;
+  if (!phone) return <Navigate to={salesOnly ? "/sales/profit-loss" : "/finance/profit-loss"} replace />;
 
   const shown = query.trim()
     ? entries.filter((e) => `${e.title} ${e.sub} ${e.notes ?? ""} ${Math.abs(e.amount)}`.toLowerCase().includes(query.trim().toLowerCase()))
@@ -429,6 +433,7 @@ function Donut({ parts, label }: { parts: { value: number; colour: string }[]; l
 
 /** A payment or other income, opened from the list. Other income can be deleted here. */
 function IncomeSheet({ entry, onClose, onDeleted }: { entry: Entry | null; onClose: () => void; onDeleted: () => void }) {
+  const { salesOnly } = useSalesOnly();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const remove = async () => {
@@ -457,7 +462,7 @@ function IncomeSheet({ entry, onClose, onDeleted }: { entry: Entry | null; onClo
             <div className="mt-4 grid gap-2">
               {entry.kind === "other"
                 ? <Button variant="outline" className="h-12 text-destructive" disabled={busy} onClick={() => void remove()}>Delete this income</Button>
-                : <Button asChild variant="outline" className="h-12"><Link to={`/finance/payments/${entry.id}`}>Open the payment</Link></Button>}
+                : !salesOnly && <Button asChild variant="outline" className="h-12"><Link to={`/finance/payments/${entry.id}`}>Open the payment</Link></Button>}
             </div>
           </>
         )}

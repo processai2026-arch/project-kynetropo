@@ -3,7 +3,8 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Briefcase, Gift, Plus } from "lucide-react";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { ActionBar, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { ActionBar, Loading, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,6 +33,7 @@ const MODES: { v: OpsPayment["mode"]; l: string }[] = [{ v: "upi", l: "UPI" }, {
 
 export default function MoneyAdd() {
   const phone = usePhoneApp();
+  const { salesOnly, loading: roleLoading } = useSalesOnly();
   const navigate = useNavigate();
   const { goBack } = useGoBack();
   const { userName } = useAuth();
@@ -69,7 +71,9 @@ export default function MoneyAdd() {
     opsFinanceApi.otherIncome().then((r) => setOtherIncome(r.data ?? [])).catch(() => undefined);
   }, []);
 
-  if (!phone) return <Navigate to={kind === "income" ? "/finance" : "/finance/expenses/new"} replace />;
+  // On a computer, wait for the role: a sales user goes to the /sales copy.
+  if (!phone && roleLoading) return <Loading />;
+  if (!phone) return <Navigate to={salesOnly ? (kind === "income" ? "/sales/profit-loss" : "/sales/expenses/new") : kind === "income" ? "/finance" : "/finance/expenses/new"} replace />;
 
   const pick = (c: string) => {
     setCategory(c);

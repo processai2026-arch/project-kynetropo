@@ -17,6 +17,7 @@ import { rupees } from "@/pages/crm/components/crm";
 import { categoryLabel, timeLabel } from "./components/ExpenseBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { ActionBar, Block, Loading, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 
 import { useGoBack } from "@/hooks/useGoBack";
 /** One expense: what, how much, when, what it is booked to, and notes. */
@@ -26,7 +27,9 @@ export default function ExpenseDetail() {
   const { goBack } = useGoBack();
   const phone = usePhoneApp();
   // The phone app keeps its own copy of these pages under /sales.
-  const base = phone ? "/sales/expenses" : "/finance/expenses";
+  // A "sales" user has the Sales app only, on a computer too: its copies under /sales.
+  const { salesOnly } = useSalesOnly();
+  const base = phone || salesOnly ? "/sales/expenses" : "/finance/expenses";
   const { data: e, loading, error } = useLoad(() => opsFinanceApi.expense(id), [id]);
   const [removing, setRemoving] = useState(false);
   const [tab, setTab] = useUrlTab(["expense", "notes", "category"] as const, "expense");
@@ -45,7 +48,9 @@ export default function ExpenseDetail() {
     ["Time", timeLabel(e.time) || "—"],
     ["Category", categoryLabel(e.category)],
     ["What for", e.description || "—"],
-    ["Project", e.project_id ? <Link to={`/finance/projects/${e.project_id}`} className="text-primary hover:underline">{e.project_code ? `${e.project_code} · ` : ""}{e.project_name ?? `Project ${e.project_id}`}</Link> : "—"],
+    ["Project", !e.project_id ? "—"
+      : salesOnly ? `${e.project_code ? `${e.project_code} · ` : ""}${e.project_name ?? `Project ${e.project_id}`}`
+      : <Link to={`/finance/projects/${e.project_id}`} className="text-primary hover:underline">{e.project_code ? `${e.project_code} · ` : ""}{e.project_name ?? `Project ${e.project_id}`}</Link>],
     ["Pitch event", e.pitch_id ? <Link to={`/pitches/${e.pitch_id}`} className="text-primary hover:underline">{e.pitch_name ?? `Pitch ${e.pitch_id}`}</Link> : "—"],
     ["Added by", e.added_by || "—"],
     ["Entered on", formatDateTime(e.created_at)],

@@ -10,6 +10,7 @@ import { ScrollableX } from "@/components/ui/scrollable-x";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { Avatar, Chips, List, Loading, Row, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { rowOpenProps, ROW_OPEN_CLASS } from "@/lib/rowNav";
 import { cn } from "@/lib/utils";
 import { categoryLabel, monthLabel } from "./components/ExpenseBits";
@@ -37,6 +38,8 @@ const fyLabel = (y: number) => `FY ${y}–${String(y + 1).slice(2)}`;
 export default function ProfitLoss() {
   const phone = usePhoneApp();
   const navigate = useNavigate();
+  // A "sales" user has the Sales app only, on a computer too: its copies under /sales.
+  const { salesOnly } = useSalesOnly();
   const [params, setParams] = useSearchParams();
   // "all", a financial year ("fy2026") or a month ("2026-10").
   const period = params.get("period") ?? ALL;
@@ -192,11 +195,11 @@ export default function ProfitLoss() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="Where the money came from" subtitle={`${periodLabel} · ${fmt(t.income)}`}>
-          <Bars rows={byProject} total={t.income} tone="bg-sky-400" empty="No income" onOpen={() => navigate("/finance")} />
+          <Bars rows={byProject} total={t.income} tone="bg-sky-400" empty="No income" onOpen={() => { if (!salesOnly) navigate("/finance"); }} />
         </Panel>
         <Panel title="Where the money went" subtitle={`${periodLabel} · ${fmt(t.spent)}`}>
           <Bars rows={byCategory.map(([c, v]) => [categoryLabel(c), v, c] as const)} total={t.spent} tone="bg-rose-400" empty="Nothing spent"
-            onOpen={(c) => navigate(`/finance/expenses?category=${encodeURIComponent(c)}${/^\d{4}-\d{2}$/.test(period) ? `&month=${period}` : ""}`)} />
+            onOpen={(c) => navigate(`${salesOnly ? "/sales" : "/finance"}/expenses?category=${encodeURIComponent(c)}${/^\d{4}-\d{2}$/.test(period) ? `&month=${period}` : ""}`)} />
         </Panel>
       </div>
     </RecordListPage>

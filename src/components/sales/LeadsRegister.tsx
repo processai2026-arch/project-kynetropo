@@ -18,6 +18,7 @@ import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { salesLeadsApi } from "@/lib/api/sales";
 import { stopRowOpen } from "@/lib/rowNav";
 import type { LeadStatus, SalesLead } from "@/types/sales";
+import { useClientLink } from "@/hooks/useSalesOnly";
 
 const TEMPERATURES = ["hot", "warm", "cold"] as const;
 const STATUSES: LeadStatus[] = [
@@ -65,12 +66,13 @@ function StageCell({
   canConvert: boolean;
   onChange: (lead: SalesLead, status: LeadStatus) => void;
 }) {
+  const clientLink = useClientLink();
   if (lead.status === "converted") {
     return (
       <div className="flex flex-col items-start gap-1">
         <LeadStatusBadge value="converted" />
         {lead.converted_client_id && (
-          <Link to={`/clients/${lead.converted_client_id}`} className="text-xs text-primary hover:underline">Open client</Link>
+          <Link to={clientLink(lead.converted_client_id)} className="text-xs text-primary hover:underline">Open client</Link>
         )}
       </div>
     );

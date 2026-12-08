@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, BASE_URL } from "@/lib/api/client";
 
 const SESSION_DURATION = 24 * 60 * 60 * 1000;
@@ -41,15 +42,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [companyName, setCompanyName] = useState("");
   const [role, setRole] = useState<AuthRole | null>(null);
   const [loading, setLoading] = useState(true); // true until session is resolved
+  // Cached answers belong to the account that fetched them (its role, its
+  // leads, its money): dropped whenever the signed-in account changes.
+  const queryClient = useQueryClient();
 
-  const clearAuth = () => {
+  const clearAuth = useCallback(() => {
+    queryClient.clear();
     setIsAuthenticated(false);
     setAdminEmail("");
     setUserName("");
     setCompanyName("");
     setRole(null);
     localStorage.removeItem(STORAGE_KEY);
-  };
+  }, [queryClient]);
 
   const applySession = useCallback((data: Record<string, string>) => {
     setIsAuthenticated(true);
@@ -114,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handler = () => clearAuth();
     window.addEventListener("erp:auth-expired", handler);
     return () => window.removeEventListener("erp:auth-expired", handler);
-  }, []);
+  }, [clearAuth]);
 
   const login = async (email: string, password: string): Promise<boolean> => {
     try {
@@ -140,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           expires_at: Date.now() + SESSION_DURATION,
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        queryClient.clear();
         applySession({ ...session, expires_at: String(session.expires_at) });
         return true;
       }

@@ -16,6 +16,7 @@ import type { OpsProject } from "@/types/ops";
 import { CategorySelect } from "./components/ExpenseBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { ActionBar, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 
 import { useGoBack } from "@/hooks/useGoBack";
 const nowTime = () => new Date().toTimeString().slice(0, 5);
@@ -31,7 +32,9 @@ export default function ExpenseForm() {
   const { userName } = useAuth();
   const phone = usePhoneApp();
   // The phone app keeps its own copy of these pages under /sales.
-  const base = phone ? "/sales/expenses" : "/finance/expenses";
+  // A "sales" user has the Sales app only, on a computer too: its copies under /sales.
+  const { salesOnly } = useSalesOnly();
+  const base = phone || salesOnly ? "/sales/expenses" : "/finance/expenses";
   const [form, setForm] = useState(() => ({ ...EMPTY, time: nowTime(), project_id: params.get("project_id") ?? "", added_by: userName ?? "" }));
   const [projects, setProjects] = useState<OpsProject[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});

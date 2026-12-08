@@ -48,6 +48,7 @@ import { StatCard } from "@/components/StatCard";
 import { DetailTimeline } from "@/components/DetailTimeline";
 import type { TimelineItem } from "@/components/DetailTimeline";
 import { cn } from "@/lib/utils";
+import { useClientLink } from "@/hooks/useSalesOnly";
 
 /**
  * Today, from the local clock. toISOString() is UTC, which east of Greenwich
@@ -123,6 +124,7 @@ export default function SalesLeadDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { can, me } = useSalesAccess();
+  const clientLink = useClientLink();
   const phone = usePhoneApp();
   const confirm = useConfirm();
 
@@ -632,7 +634,7 @@ export default function SalesLeadDetail() {
             <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
               <p className="flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Customer since {formatDate(lead.converted_at)}</p>
               {lead.converted_client_id && (
-                <Link to={`/clients/${lead.converted_client_id}`} className="mt-1 inline-block text-xs font-medium text-emerald-800 underline dark:text-emerald-300">
+                <Link to={clientLink(lead.converted_client_id)} className="mt-1 inline-block text-xs font-medium text-emerald-800 underline dark:text-emerald-300">
                   Open the customer record
                 </Link>
               )}
@@ -839,7 +841,7 @@ export default function SalesLeadDetail() {
           <p className="text-emerald-700">Conversion date: {formatDate(lead.converted_at)}</p>
           {lead.converted_client_id && (
             <Link
-              to={`/clients/${lead.converted_client_id}`}
+              to={clientLink(lead.converted_client_id)}
               className="mt-1 inline-block text-xs font-medium text-emerald-800 underline"
             >
               Open customer record #{lead.converted_client_id} in the project system

@@ -107,6 +107,32 @@ export const sections: MenuSection[] = [
 ];
 
 /**
+ * The menu of a "sales" user (Access control → Role: sales): the Sales app's
+ * pages and the company money it shows, nothing from the ERP. Every address is
+ * under /sales, so the whole menu is the one "Sales" module.
+ */
+export const salesOnlySections: MenuSection[] = [
+  {
+    label: "Sales",
+    items: [
+      { title: "Sales Dashboard", url: "/sales",              icon: Target },
+      { title: "Leads",           url: "/sales/leads",        icon: UserPlus },
+      { title: "Clients",         url: "/sales/clients",      icon: Users },
+      { title: "Enquiries",       url: "/sales/enquiries",    icon: EnquiriesNavIcon },
+      { title: "Follow-Ups",      url: "/sales/followups",    icon: CalendarClock },
+      { title: "Sales Meetings",  url: "/sales/meetings",     icon: CalendarDays },
+      { title: "Call History",    url: "/sales/calls",        icon: Phone },
+      { title: "Tasks",           url: "/sales/tasks",        icon: ClipboardList },
+      { title: "Challenges",      url: "/sales/challenges",   icon: Trophy },
+      { title: "Team Activity",   url: "/sales/activity",     icon: History },
+      { title: "AI Assistant",    url: "/sales/assistant",    icon: Sparkles },
+      { title: "Expenses",        url: "/sales/expenses",     icon: Receipt },
+      { title: "Profit & Loss",   url: "/sales/profit-loss",  icon: Scale },
+    ],
+  },
+];
+
+/**
  * Routes with no sidebar entry of their own — detail pages, and the two
  * settings-shaped pages reachable only from the header. The tab strip has to be
  * able to name and draw every page, not only the ones on a menu.

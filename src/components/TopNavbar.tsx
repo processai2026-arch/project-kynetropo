@@ -18,6 +18,7 @@ import { sectionIcons } from "@/lib/navigation";
 import { usePrefs } from "@/lib/prefs";
 import { WorkspaceTabs } from "@/components/WorkspaceTabs";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useInstallApp } from "@/hooks/useInstallApp";
@@ -74,6 +75,9 @@ export function TopNavbar() {
   const navigate = useNavigate();
   const path = useLocation().pathname;
   const isSettings = path.startsWith("/settings");
+  // A "sales" user has the Sales app only: no module switch, no search across
+  // the ERP, no Settings (all of which lead to pages they cannot open).
+  const { salesOnly } = useSalesOnly();
 
   // The module launcher wears the module you are in. Same source as the rail's
   // heading, so the two can never name different modules.
@@ -127,7 +131,7 @@ export function TopNavbar() {
         <div className="flex min-w-0 items-center gap-2 md:gap-3">
           <SidebarTrigger className="shrink-0 lg:hidden" />
           {/* One module at a time (Settings → Sidebar): the switch names the module you are in. */}
-          {!allModules && (
+          {!allModules && !salesOnly && (
             <button
               type="button"
               onClick={() => setModulesDialogOpen(true)}
@@ -147,17 +151,21 @@ export function TopNavbar() {
             the icons it was a token control on a bar that was mostly empty, and
             too narrow to hint at what it searches. */}
         <div className="hidden flex-1 justify-center px-2 sm:flex md:px-4">
-          <div className="w-full max-w-xl">
-            <GlobalSearch />
-          </div>
+          {!salesOnly && (
+            <div className="w-full max-w-xl">
+              <GlobalSearch />
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1 md:gap-2">
           {/* Narrow screens have no room for the middle column, so the search
               travels here as an icon rather than disappearing. */}
-          <div className="sm:hidden">
-            <GlobalSearch compact />
-          </div>
+          {!salesOnly && (
+            <div className="sm:hidden">
+              <GlobalSearch compact />
+            </div>
+          )}
 
           <Popover>
             <PopoverTrigger asChild>
@@ -213,7 +221,7 @@ export function TopNavbar() {
           {/* Settings sits with the utilities, not in the rail. It is one page
               that belongs to no module, and pinned to the bottom of the sidebar
               it was taking a permanent slot from the modules. */}
-          <Tooltip>
+          {!salesOnly && <Tooltip>
             <TooltipTrigger asChild>
               <Link
                 to="/settings"
@@ -230,7 +238,7 @@ export function TopNavbar() {
               </Link>
             </TooltipTrigger>
             <TooltipContent side="bottom">Settings</TooltipContent>
-          </Tooltip>
+          </Tooltip>}
 
           {/* Install, while the browser offers it after Settings, as in Diamond Fencing's header. */}
           {canInstall && (
@@ -295,13 +303,13 @@ export function TopNavbar() {
                   </span>
                 )}
               </div>
-              <button
+              {!salesOnly && <button
                 type="button"
                 onClick={() => { setAccountOpen(false); navigate("/settings"); }}
                 className="flex w-full items-center gap-2 border-b px-3 py-2.5 text-sm text-card-foreground transition-colors hover:bg-muted"
               >
                 <UserRound className="h-4 w-4 text-muted-foreground" /> My profile
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={() => { setAccountOpen(false); logout(); }}
