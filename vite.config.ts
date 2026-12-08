@@ -1,4 +1,6 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import fs from "fs";
@@ -48,4 +50,7 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
+  // Helper sessions check out other branches under .claude/worktrees; their
+  // copies of the tests describe those branches, not this one.
+  test: { exclude: [...configDefaults.exclude, ".claude/**"] },
 });
