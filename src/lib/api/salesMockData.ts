@@ -116,7 +116,7 @@ export function getSalesMock(url: string, method: string, query: URLSearchParams
   if (url === "/admin/sales/me") {
     // localStorage "mock:staff_role" = "sales" signs the mock in as a sales user.
     const asSales = typeof localStorage !== "undefined" && localStorage.getItem("mock:staff_role") === "sales";
-    return ok({ user_id: 1, name: "Naresh", email: "admin@project.com", staff_role: asSales ? "sales" : "admin", is_admin: !asSales,
+    return ok({ user_id: 1, name: "Naresh", email: "admin@project.com", staff_role: asSales ? "sales" : "admin", is_admin: !asSales, erp_access: !asSales,
       permissions: PERMISSIONS, server_time: NOW, lockout: null });
   }
   if (url === "/admin/sales/dashboard") return ok(DASHBOARD);

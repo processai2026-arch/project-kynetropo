@@ -41,6 +41,8 @@ class AdminSalesAccessController
             'email'       => $user['email'] ?? '',
             'staff_role'  => $user['staff_role'] ?? null,
             'is_admin'    => SalesPermissions::isAdmin($user),
+            // false: this account has the Sales app only, not the web ERP.
+            'erp_access'  => !AdminMiddleware::appOnly($user),
             'permissions' => SalesPermissions::forUser($user),
             'server_time' => SalesChallenge::serverTime(),
             'lockout'     => $lockout ? SalesLockout::format($lockout) : null,

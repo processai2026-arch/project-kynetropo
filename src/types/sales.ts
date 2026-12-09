@@ -554,6 +554,8 @@ export interface SalesMe {
   email: string;
   staff_role: string | null;
   is_admin: boolean;
+  /** false: this account has the Sales app only (role "sales", or not in ERP_WEB_USERS). */
+  erp_access?: boolean;
   permissions: string[];
   server_time: string;
   /** Set when a missed challenge destroyed this user's app access. */

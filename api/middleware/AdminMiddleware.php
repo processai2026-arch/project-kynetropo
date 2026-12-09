@@ -9,6 +9,9 @@ class AdminMiddleware
 {
     private const STAFF_ROLES = ['owner', 'accountant', 'store_keeper', 'hr', 'sales'];
 
+    /** ERP_WEB_USERS from .env, lower-cased; null until first read. */
+    private static ?array $erpWebUsers = null;
+
     public static function handle(Request $request, string $guard = 'admin'): void
     {
         if (($request->user['user_type'] ?? '') !== 'admin') {
@@ -18,11 +21,12 @@ class AdminMiddleware
 
         $staffRole = self::staffRole($request);
 
-        // A "sales" user has the Sales app and nothing else (leads, follow-ups,
-        // meetings… and the company's money, which the app shows). The rest of
-        // the ERP (clients, projects, AMC, bugs, hiring, users, settings) is refused.
-        if ($staffRole === 'sales' && !self::salesAppAllows($request->method(), $request->path())) {
-            self::auditDenied($request, $guard, 'sales_app_only');
+        // An app-only account has the Sales app and nothing else (leads,
+        // follow-ups, meetings… and the company's money, which the app shows).
+        // The rest of the ERP (clients, projects, AMC, bugs, hiring, users,
+        // settings) is refused.
+        if (self::appOnly($request->user ?? []) && !self::salesAppAllows($request->method(), $request->path())) {
+            self::auditDenied($request, $guard, 'app_only');
             Response::error('This account can use the Sales app only', 403);
         }
 
@@ -35,6 +39,46 @@ class AdminMiddleware
             self::auditDenied($request, $guard, $staffRole ?: 'missing_role');
             Response::error('Admin role not permitted. Required: ' . implode(', ', $allowedRoles), 403);
         }
+    }
+
+    /**
+     * Does this account get only the app, not the web ERP?
+     *
+     * Role "sales" always does. Beyond that, ERP_WEB_USERS in .env (comma-
+     * separated emails) names the accounts that keep the web ERP; when it is
+     * set, every other account is app-only too, whatever its role. Left empty,
+     * only the "sales" rule applies.
+     */
+    public static function appOnly(array $user): bool
+    {
+        if (self::normalizeStaffRole($user['staff_role'] ?? null) === 'sales') {
+            return true;
+        }
+        $allowed = self::erpWebUsers();
+        if ($allowed === []) {
+            return false;
+        }
+        return !in_array(strtolower(trim((string)($user['email'] ?? ''))), $allowed, true);
+    }
+
+    private static function erpWebUsers(): array
+    {
+        if (self::$erpWebUsers === null) {
+            $raw = '';
+            $path = dirname(__DIR__, 2) . '/.env';
+            if (is_file($path)) {
+                foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                    if (str_starts_with(trim($line), 'ERP_WEB_USERS=')) {
+                        $raw = trim(explode('=', $line, 2)[1], " \t\"'");
+                    }
+                }
+            }
+            self::$erpWebUsers = array_values(array_filter(array_map(
+                fn(string $e): string => strtolower(trim($e)),
+                explode(',', $raw)
+            )));
+        }
+        return self::$erpWebUsers;
     }
 
     /**
