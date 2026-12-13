@@ -2,10 +2,6 @@ import { apiFetch } from "@/lib/api/client";
 
 /**
  * The client-and-project report catalogue, served from /admin/ops/reports.
- *
- * Deliberately separate from lib/api/reports.ts, which drives the manufacturing
- * module's /admin/reports endpoint. The two answer different questions from
- * different tables and only happen to share the word.
  */
 
 /** How a value should be read, so the viewer and the export agree on it. */

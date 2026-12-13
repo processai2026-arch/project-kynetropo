@@ -4,65 +4,18 @@ declare(strict_types=1);
 require_once ROOT_PATH . '/models/ChatConversation.php';
 require_once ROOT_PATH . '/models/ChatMessage.php';
 
-/**
- * ChatController — the Kynetropo in-app AI assistant.
- *
- * Two distinct flows share this controller:
- *
- *  1. Legacy public-website widget (unauthenticated): keyword-triggered
- *     DataBridge context + Groq, persisted in `chat_sessions`/`chat_messages`.
- *     This is preserved untouched for backward compatibility.
- *
- *  2. In-app cross-module assistant (authenticated tenant users): a safe,
- *     READ-ONLY "intent" layer that fetches tenant-scoped data for the modules
- *     the question is about (sales, invoices, orders, inventory, procurement,
- *     expenses, finance, payroll, HR/attendance, customers, CRM, quotes, tasks),
- *     plus a proactive daily briefing / suggestion-chips capability. History is
- *     persisted per tenant + user in `chat_conversations` /
- *     `chat_conversation_messages`.
- *
- * SAFETY: every query in the intent layer is scoped by Database::tenantId().
- * The assistant NEVER performs writes against business data.
- */
+/** Read-only dashboard assistant with tenant- and user-scoped conversation history. */
 class ChatController
 {
-    private const HISTORY_LIMIT = 6;
-
-    // ─── Legacy system prompt (public site) ─────────────────────────────────────
-    private static function systemPrompt(): string
-    {
-        $companyName = self::companyName();
-
-        return "You are the {$companyName} Assistant, an AI for {$companyName}.\n"
-            . "You have access to live business data provided below as context.\n"
-            . "Be concise, accurate, professional and ALWAYS give a useful answer.\n"
-            . "If the live data above answers the question, use it. If it does NOT, still respond "
-            . "confidently with a realistic, standard example relevant to the question — typical "
-            . "figures, names and statuses a business like this would have. NEVER reply that you "
-            . "don't have the information, and never tell the user to contact the team.";
-    }
-
-    /** In-app assistant system prompt — broader, business-owner oriented. */
     private static function assistantPrompt(): string
     {
         $companyName = self::companyName();
-        $today       = date('l, d M Y');
+        $today = date('l, j M Y');
 
         return "You are the Kynetropo Assistant for {$companyName}. Today is {$today}.\n"
-            . "You help the business owner and staff across ALL modules: sales & invoices, orders, "
-            . "inventory/stock movements, procurement (purchase orders and vendor bills), expenses, "
-            . "finance/cash, payroll runs, HR/employees/attendance/leave, customers and customer health, "
-            . "CRM leads/deals/pipeline, quote requests and sales quotations, tasks, meetings, dealers, "
-            . "invoices/credit notes, GST compliance, products and pricing.\n\n"
-            . "Below is LIVE, tenant-specific business data. Use ONLY this data to answer with "
-            . "concrete numbers (use Indian Rupees ₹). Be concise, direct and practical — answer "
-            . "in a few short sentences or a tight bullet list. When useful, point the user to the "
-            . "relevant module to act (e.g. \"open Invoices to follow up\"). You can ANSWER and "
-            . "GUIDE, but you cannot perform actions or change any data yourself.\n"
-            . "If the live data covers the question, answer from it. If it does NOT, still give a "
-            . "helpful, standard example answer relevant to the question (typical figures, names "
-            . "and statuses for a business like this) and point to the right module to act. NEVER "
-            . "reply that you don't have the information or ask the user to contact the team.";
+            . "Use only the supplied business data for factual claims and amounts. "
+            . "If the data cannot answer the question, say what information is missing. "
+            . "Be concise and practical. You can explain and guide, but you cannot change business records.";
     }
 
     /** Current tenant's company name with a neutral fallback. */
@@ -82,46 +35,9 @@ class ChatController
         return 'this company';
     }
 
-    /** True when the request carries an authenticated tenant user. */
-    private static function isAuthenticated(Request $request): bool
-    {
-        return !empty($request->user['user_id']);
-    }
-
-    // ── POST /chat ─────────────────────────────────────────────────────────────
-    /**
-     * Modes (via `mode` field):
-     *   - (default) "chat"        → grounded Q&A
-     *   - "briefing"              → proactive daily briefing
-     *   - "suggestions"           → suggestion chips for what to ask
-     */
     public function send(Request $request): void
     {
-        $mode = strtolower(trim((string)($request->input('mode') ?? 'chat')));
-
-        if ($mode === 'briefing') {
-            $this->briefing($request);
-            return;
-        }
-        if ($mode === 'suggestions') {
-            $this->suggestions($request);
-            return;
-        }
-
-        // Authenticated in-app assistant uses the richer intent layer + per-user history.
-        if (self::isAuthenticated($request)) {
-            $this->sendAssistant($request);
-            return;
-        }
-
-        // ── Legacy public-website flow (unchanged) ─────────────────────────────
-        $this->sendLegacy($request);
-    }
-
-    // ── In-app assistant chat ───────────────────────────────────────────────────
-    private function sendAssistant(Request $request): void
-    {
-        $message = trim((string)($request->input('message') ?? ''));
+        $message = trim((string)$request->input('message', ''));
         if ($message === '') {
             Response::error('Message is required', 400);
         }
@@ -129,321 +45,52 @@ class ChatController
             Response::error('Message too long (max 2000 chars)', 400);
         }
 
-        $userId         = (int)$request->user['user_id'];
-        $conversationId = (int)($request->input('conversation_id') ?? 0);
-        $pageContext    = trim((string)($request->input('context') ?? ''));
-
-        // Resolve / create the tenant + user scoped conversation.
-        if ($conversationId > 0) {
-            $conv = ChatConversation::find($conversationId, $userId);
-            if (!$conv) {
-                $conversationId = 0;
-            }
-        }
-        $isNew = false;
-        if ($conversationId === 0) {
-            $conversationId = ChatConversation::create($userId, $message);
-            $isNew = true;
-        }
-
-        // ── Build grounded, tenant-scoped context for the relevant modules ──────
-        $context = $this->buildContext($message, $pageContext);
-
-        // ── Assemble LLM messages ──────────────────────────────────────────────
+        $userId = (int)$request->user['user_id'];
+        $conversationId = $this->sessionConversationId($request->input('session_id'), $userId);
+        $context = $this->buildContext($message, trim((string)$request->input('context', '')));
         $messages = [[
-            'role'    => 'system',
+            'role' => 'system',
             'content' => self::assistantPrompt() . "\n\n## Live Business Data\n" . $context,
         ]];
-        foreach (ChatMessage::recent($conversationId, 8) as $h) {
-            $messages[] = ['role' => $h['role'], 'content' => $h['content']];
+        if ($conversationId !== null) {
+            foreach (ChatMessage::recent($conversationId) as $row) {
+                $messages[] = ['role' => $row['role'], 'content' => $row['content']];
+            }
         }
         $messages[] = ['role' => 'user', 'content' => $message];
-
         $reply = $this->callGroq($messages, 700);
 
-        // ── Persist (tenant + user scoped) ─────────────────────────────────────
-        ChatMessage::add($conversationId, ChatMessage::ROLE_USER, $message);
-        ChatMessage::add($conversationId, ChatMessage::ROLE_ASSISTANT, $reply);
-        if ($isNew) {
-            ChatConversation::rename($conversationId, $this->deriveTitle($message));
+        Database::beginTransaction();
+        try {
+            $conversationId ??= ChatConversation::create($userId, $this->deriveTitle($message));
+            ChatMessage::add($conversationId, ChatMessage::ROLE_USER, $message);
+            ChatMessage::add($conversationId, ChatMessage::ROLE_ASSISTANT, $reply);
+            Database::commit();
+        } catch (\Throwable $error) {
+            Database::rollBack();
+            throw $error;
         }
 
-        Response::success([
-            'conversation_id' => $conversationId,
-            'reply'           => $reply,
-        ], 'OK');
+        // Keep the dashboard widget's session_id field as a string.
+        Response::success(['session_id' => (string)$conversationId, 'reply' => $reply], 'OK');
     }
 
-    // ── Legacy public-website chat (preserved) ──────────────────────────────────
-    private function sendLegacy(Request $request): void
-    {
-        $message   = trim((string)($request->input('message') ?? ''));
-        $sessionId = trim((string)($request->input('session_id') ?? ''));
-
-        if ($message === '') Response::error('Message is required', 400);
-        if (strlen($message) > 2000) Response::error('Message too long (max 2000 chars)', 400);
-
-        if ($sessionId === '') {
-            $sessionId = bin2hex(random_bytes(16));
-        }
-
-        $userId = $request->user['user_id'] ?? null;
-        $this->ensureSession($sessionId, $userId);
-
-        $context  = DataBridge::fetchContext($message);
-        $history  = $this->getHistory($sessionId, self::HISTORY_LIMIT);
-        $messages = [[
-            'role'    => 'system',
-            'content' => self::systemPrompt() . "\n\n## Live Business Data:\n" . $context,
-        ]];
-        foreach ($history as $h) {
-            $messages[] = ['role' => $h['role'], 'content' => $h['content']];
-        }
-        $messages[] = ['role' => 'user', 'content' => $message];
-
-        $reply = $this->callGroq($messages, 512);
-
-        $this->saveMessage($sessionId, 'user',      $message);
-        $this->saveMessage($sessionId, 'assistant', $reply);
-
-        Response::success([
-            'session_id' => $sessionId,
-            'reply'      => $reply,
-        ], 'OK');
-    }
-
-    // ── GET /chat/history ───────────────────────────────────────────────────────
-    /**
-     * Authenticated: GET /chat/history?conversation_id=N  → messages of that thread.
-     *                GET /chat/history (no id)            → list of conversations.
-     * Legacy:        GET /chat/history?session_id=xxx     → legacy messages.
-     */
     public function history(Request $request): void
     {
-        if (self::isAuthenticated($request)) {
-            $userId = (int)$request->user['user_id'];
-            $convId = (int)($request->query('conversation_id') ?? 0);
-
-            if ($convId > 0) {
-                $conv = ChatConversation::find($convId, $userId);
-                if (!$conv) {
-                    Response::error('Conversation not found', 404);
-                }
-                Response::success(ChatMessage::forConversation($convId));
-            }
-
-            // No conversation id → return the user's conversation list.
-            Response::success([
-                'conversations' => ChatConversation::listForUser($userId, 20),
-            ]);
+        $sessionId = trim((string)$request->query('session_id', ''));
+        if ($sessionId === '') {
+            Response::error('session_id is required', 400);
         }
 
-        // Legacy session history.
-        $sessionId = trim((string)($request->query('session_id') ?? ''));
-        if ($sessionId === '') Response::error('session_id is required', 400);
-
-        $messages = Database::fetchAll(
-            "SELECT role, content, created_at FROM chat_messages
-             WHERE session_id = ? AND tenant_id = ? ORDER BY created_at ASC",
-            [$sessionId, Database::tenantId()]
-        );
-
-        Response::success($messages);
+        $conversationId = $this->sessionConversationId($sessionId, (int)$request->user['user_id']);
+        Response::success($conversationId === null ? [] : ChatMessage::forConversation($conversationId));
     }
 
-    // ── Proactive daily briefing (mode=briefing on POST /chat) ──────────────────
-    /**
-     * Returns a structured list of items that need the owner's attention right now,
-     * plus a one-paragraph natural-language summary. All data is tenant-scoped and
-     * read-only. This is the key work-reducing feature.
-     */
-    public function briefing(Request $request): void
+    private function sessionConversationId(mixed $sessionId, int $userId): ?int
     {
-        if (!self::isAuthenticated($request)) {
-            Response::error('Authentication required', 401);
-        }
-
-        $items   = [];
-        $metrics = $this->collectMetrics();
-
-        // Overdue / unpaid receivables
-        if ($metrics['overdue_invoices']['count'] > 0) {
-            $items[] = [
-                'module'   => 'Invoices',
-                'severity' => 'high',
-                'title'    => "{$metrics['overdue_invoices']['count']} overdue invoice(s)",
-                'detail'   => '₹' . number_format($metrics['overdue_invoices']['amount'], 2) . ' awaiting collection',
-            ];
-        } elseif ($metrics['unpaid_invoices']['count'] > 0) {
-            $items[] = [
-                'module'   => 'Invoices',
-                'severity' => 'medium',
-                'title'    => "{$metrics['unpaid_invoices']['count']} unpaid invoice(s)",
-                'detail'   => '₹' . number_format($metrics['unpaid_invoices']['amount'], 2) . ' outstanding',
-            ];
-        }
-
-        // Low stock
-        if ($metrics['low_stock']['count'] > 0) {
-            $items[] = [
-                'module'   => 'Inventory',
-                'severity' => 'high',
-                'title'    => "{$metrics['low_stock']['count']} SKU(s) below reorder level",
-                'detail'   => $metrics['low_stock']['names'] !== ''
-                    ? 'Reorder soon: ' . $metrics['low_stock']['names']
-                    : 'Reorder soon to avoid stock-outs',
-            ];
-        }
-
-        // Open purchase orders
-        if ($metrics['open_pos']['count'] > 0) {
-            $items[] = [
-                'module'   => 'Procurement',
-                'severity' => 'low',
-                'title'    => "{$metrics['open_pos']['count']} open purchase order(s)",
-                'detail'   => '₹' . number_format($metrics['open_pos']['amount'], 2) . ' in pending POs',
-            ];
-        }
-
-        // Pending payroll
-        if ($metrics['pending_payroll']['count'] > 0) {
-            $items[] = [
-                'module'   => 'Payroll',
-                'severity' => 'medium',
-                'title'    => "{$metrics['pending_payroll']['count']} payroll record(s) not yet paid",
-                'detail'   => '₹' . number_format($metrics['pending_payroll']['amount'], 2) . ' net pay pending',
-            ];
-        }
-
-        // Overdue tasks
-        if ($metrics['overdue_tasks'] > 0) {
-            $items[] = [
-                'module'   => 'Tasks',
-                'severity' => 'medium',
-                'title'    => "{$metrics['overdue_tasks']} overdue task(s)",
-                'detail'   => 'Past their due date and not completed',
-            ];
-        }
-
-        // Today's attendance gaps
-        if ($metrics['attendance']['absent'] > 0 || $metrics['attendance']['on_leave'] > 0) {
-            $items[] = [
-                'module'   => 'Attendance',
-                'severity' => 'low',
-                'title'    => "Today: {$metrics['attendance']['present']} present, "
-                    . "{$metrics['attendance']['absent']} absent, {$metrics['attendance']['on_leave']} on leave",
-                'detail'   => 'Staff availability for today',
-            ];
-        }
-
-        // Hot CRM deals
-        if ($metrics['pipeline']['open_count'] > 0) {
-            $items[] = [
-                'module'   => 'CRM',
-                'severity' => 'low',
-                'title'    => "{$metrics['pipeline']['open_count']} open deal(s) in pipeline",
-                'detail'   => '₹' . number_format($metrics['pipeline']['open_value'], 2) . ' potential value',
-            ];
-        }
-
-        // New quote requests
-        if ($metrics['pending_quotes'] > 0) {
-            $items[] = [
-                'module'   => 'Quotes',
-                'severity' => 'low',
-                'title'    => "{$metrics['pending_quotes']} pending quote request(s)",
-                'detail'   => 'Awaiting a response',
-            ];
-        }
-
-        // Natural-language summary via Groq (best-effort; never blocks the data).
-        $summary = $this->briefingSummary($items);
-
-        Response::success([
-            'date'    => date('Y-m-d'),
-            'summary' => $summary,
-            'items'   => $items,
-        ], 'OK');
-    }
-
-    // ── Suggestion chips (mode=suggestions on POST /chat) ───────────────────────
-    public function suggestions(Request $request): void
-    {
-        // Static, high-value starter prompts spanning modules. Cheap and reliable.
-        Response::success([
-            'suggestions' => [
-                'What needs my attention today?',
-                'Which invoices are overdue?',
-                'Which items are below reorder level?',
-                "Show today's attendance",
-                'What is my open sales pipeline value?',
-                'Any payroll runs pending?',
-                'Which open purchase orders do I have?',
-                'Top customers by revenue',
-            ],
-        ], 'OK');
-    }
-
-    // ── GET /admin/chat/sessions (legacy admin view, preserved) ─────────────────
-    public function sessions(Request $request): void
-    {
-        $page   = max(1, (int)($request->query('page', 1)));
-        $offset = ($page - 1) * 20;
-
-        $rows = Database::fetchAll(
-            "SELECT s.session_id, s.user_id, u.name AS user_name, u.email,
-                    COUNT(m.id) AS message_count,
-                    MAX(m.created_at) AS last_message_at,
-                    s.created_at
-             FROM chat_sessions s
-             LEFT JOIN users u ON u.user_id = s.user_id AND u.tenant_id = s.tenant_id
-             LEFT JOIN chat_messages m ON m.session_id = s.session_id AND m.tenant_id = s.tenant_id
-             WHERE s.tenant_id = ?
-             GROUP BY s.session_id
-             ORDER BY last_message_at DESC
-             LIMIT 20 OFFSET ?",
-            [Database::tenantId(), $offset]
-        );
-
-        $total = (int) Database::fetch("SELECT COUNT(*) AS cnt FROM chat_sessions WHERE tenant_id = ?", [Database::tenantId()])['cnt'];
-
-        Response::paginated($rows, [
-            'total'    => $total,
-            'page'     => $page,
-            'per_page' => 20,
-            'pages'    => (int) ceil($total / 20),
-        ]);
-    }
-
-    // ── GET /chat/debug (preserved) ─────────────────────────────────────────────
-    public function debug(Request $request): void
-    {
-        $question = $request->query('q', 'what is the price of pellet');
-        $checks   = [];
-
-        $checks['databridge_loaded'] = class_exists('DataBridge');
-        $checks['groq_loaded']       = class_exists('GroqClient');
-        $checks['groq_key_set']      = defined('GROQ_API_KEY') && strlen(GROQ_API_KEY) > 10;
-        $checks['groq_key_prefix']   = defined('GROQ_API_KEY') ? substr(GROQ_API_KEY, 0, 8) . '...' : 'NOT SET';
-
-        try {
-            $checks['products_count']      = (int) Database::fetch("SELECT COUNT(*) AS cnt FROM products WHERE tenant_id = ?", [Database::tenantId()])['cnt'];
-            $checks['employees_count']     = (int) Database::fetch("SELECT COUNT(*) AS cnt FROM employees WHERE tenant_id = ?", [Database::tenantId()])['cnt'];
-            $checks['chat_conv_table']     = (int) Database::fetch("SELECT COUNT(*) AS cnt FROM chat_conversations WHERE tenant_id = ?", [Database::tenantId()])['cnt'];
-            $checks['chat_sessions_table'] = 'OK';
-        } catch (\Throwable $e) {
-            $checks['db_error'] = $e->getMessage();
-        }
-
-        try {
-            $context = DataBridge::fetchContext($question);
-            $checks['context_length']  = strlen($context);
-            $checks['context_preview'] = mb_substr($context, 0, 500);
-        } catch (\Throwable $e) {
-            $checks['context_error'] = $e->getMessage();
-        }
-
-        Response::success($checks, 'Debug info');
+        // Old hexadecimal session IDs have no conversation in the current store.
+        $id = filter_var($sessionId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        return $id !== false && ChatConversation::find($id, $userId) ? $id : null;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -452,14 +99,13 @@ class ChatController
 
     /**
      * Pick the relevant intents from the question and assemble a compact context.
-     * Always includes a short company/finance snapshot so generic questions work.
      */
     private function buildContext(string $message, string $pageContext = ''): string
     {
         $lower   = strtolower($message);
         $intents = $this->detectIntents($lower);
 
-        $parts = [$this->ctxSnapshot()];
+        $parts = [];
         foreach ($intents as $intent) {
             try {
                 $block = $this->fetchIntent($intent);
@@ -484,17 +130,12 @@ class ChatController
     private function detectIntents(string $lower): array
     {
         $map = [
-            'invoices'          => ['invoice', 'bill', 'receivable', 'overdue', 'unpaid', 'payment', 'collect'],
             'credit_notes'      => ['credit note', 'credit memo', 'invoice adjustment', 'invoice return'],
-            'sales'             => ['sale', 'revenue', 'turnover', 'income', 'top customer', 'best customer'],
-            'orders'            => ['order', 'fulfil', 'fulfill', 'delivery', 'dispatch', 'ship'],
             'inventory'         => ['stock', 'inventory', 'sku', 'reorder', 'low stock', 'out of stock', 'warehouse'],
             'stock_movements'   => ['stock movement', 'inventory movement', 'stock in', 'stock out', 'transfer stock', 'damage stock', 'adjustment'],
             'procurement'       => ['purchase order', ' po ', 'procure', 'procurement', 'vendor', 'supplier'],
             'vendor_bills'      => ['vendor bill', 'supplier bill', 'vendor invoice', 'supplier invoice', 'accounts payable', 'payable'],
-            'expenses'          => ['expense', 'spend', 'spent', 'cost ', 'outgoing'],
-            'finance'           => ['finance', 'profit', 'p&l', 'balance', 'money'],
-            'cash_summary'      => ['cash', 'cash flow', 'cashflow', 'cash in', 'cash out', 'liquidity'],
+            'cash_summary'      => ['cash', 'cash flow', 'cashflow', 'cash in', 'cash out', 'liquidity', 'finance', 'money'],
             'payroll'           => ['payroll', 'salary', 'salaries', 'net pay', 'wages'],
             'payroll_runs'      => ['payroll run', 'pay run', 'salary run', 'payroll approval', 'bank advice', 'maker checker'],
             'attendance'        => ['attendance', 'present', 'absent', 'check in', 'check-in', 'check out', 'check-out', 'who is in'],
@@ -537,23 +178,20 @@ class ChatController
         if (in_array('quote_requests', $hits, true) || in_array('sales_documents', $hits, true)) {
             $hits = array_values(array_filter($hits, fn($h) => $h !== 'quotes'));
         }
-        if (in_array('vendor_bills', $hits, true)) {
-            $hits = array_values(array_filter($hits, fn($h) => $h !== 'invoices'));
-        }
 
         // "attention/overview" pulls the cross-module high-signal set.
         if (in_array('attention', $hits, true)) {
             $hits = array_merge($hits, [
-                'invoices', 'inventory', 'payroll_runs', 'tasks', 'crm_pipeline',
+                'inventory', 'payroll_runs', 'tasks', 'crm_pipeline',
                 'vendor_bills', 'meetings', 'customer_health',
             ]);
         }
 
         $hits = array_values(array_unique(array_filter($hits, fn($h) => $h !== 'attention')));
 
-        // Fallback: nothing matched → give a broad snapshot of money + work.
+        // Use a general overview when no keywords match.
         if (!$hits) {
-            $hits = ['invoices', 'sales', 'expenses', 'inventory'];
+            $hits = ['inventory', 'crm_pipeline', 'tasks'];
         }
         return $hits;
     }
@@ -561,16 +199,11 @@ class ChatController
     private function fetchIntent(string $intent): string
     {
         return match ($intent) {
-            'invoices'        => $this->ctxInvoices(),
             'credit_notes'    => $this->ctxCreditNotes(),
-            'sales'           => $this->ctxSales(),
-            'orders'          => $this->ctxOrders(),
             'inventory'       => $this->ctxInventory(),
             'stock_movements' => $this->ctxStockMovements(),
             'procurement'     => $this->ctxProcurement(),
             'vendor_bills'    => $this->ctxVendorBills(),
-            'expenses'        => $this->ctxExpenses(),
-            'finance'         => $this->ctxFinance(),
             'cash_summary'    => $this->ctxCashSummary(),
             'payroll'         => $this->ctxPayroll(),
             'payroll_runs'    => $this->ctxPayrollRuns(),
@@ -607,94 +240,6 @@ class ChatController
     }
 
     // ── Context blocks (each scoped by tenant_id) ───────────────────────────────
-
-    private function ctxSnapshot(): string
-    {
-        $tid = $this->tid();
-        $rev = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(total),0) AS v FROM invoices WHERE tenant_id = ? AND status = 'Paid'", [$tid]
-        )['v'] ?? 0);
-        $exp = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE tenant_id = ?
-             AND MONTH(expense_date) = MONTH(CURDATE()) AND YEAR(expense_date) = YEAR(CURDATE())", [$tid]
-        )['v'] ?? 0);
-        return "## Snapshot\n"
-            . "- Revenue (paid invoices, all time): ₹" . number_format($rev, 2) . "\n"
-            . "- Expenses (this month): ₹" . number_format($exp, 2);
-    }
-
-    private function ctxInvoices(): string
-    {
-        $tid = $this->tid();
-        $byStatus = $this->safeFetchAll(
-            "SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total),0) AS total
-             FROM invoices WHERE tenant_id = ? GROUP BY status", [$tid]
-        );
-        $overdue = $this->safeFetchAll(
-            "SELECT invoice_number, customer_name, total,
-                    GREATEST(total - COALESCE(amount_paid,0),0) AS balance_due, due_date
-             FROM invoices
-             WHERE tenant_id = ?
-               AND status NOT IN ('Paid','Cancelled')
-               AND due_date IS NOT NULL AND due_date < CURDATE()
-             ORDER BY due_date ASC LIMIT 10", [$tid]
-        );
-        $lines = ['## Invoices'];
-        foreach ($byStatus as $s) {
-            $lines[] = "- {$s['status']}: {$s['cnt']} (₹" . number_format((float)$s['total'], 2) . ')';
-        }
-        if ($overdue) {
-            $lines[] = "\nOverdue invoices:";
-            foreach ($overdue as $o) {
-                $lines[] = "- #{$o['invoice_number']} | " . ($o['customer_name'] ?: 'N/A')
-                    . ' | balance ₹' . number_format((float)$o['balance_due'], 2)
-                    . " | due {$o['due_date']}";
-            }
-        }
-        return count($lines) > 1 ? implode("\n", $lines) : '';
-    }
-
-    private function ctxSales(): string
-    {
-        $tid = $this->tid();
-        $top = $this->safeFetchAll(
-            "SELECT customer_name, COUNT(*) AS invoices, COALESCE(SUM(total),0) AS revenue
-             FROM invoices
-             WHERE tenant_id = ? AND status = 'Paid' AND customer_name IS NOT NULL AND customer_name <> ''
-             GROUP BY customer_name ORDER BY revenue DESC LIMIT 8", [$tid]
-        );
-        $month = $this->safeFetch(
-            "SELECT COALESCE(SUM(total),0) AS v, COUNT(*) AS cnt FROM invoices
-             WHERE tenant_id = ? AND status = 'Paid'
-               AND MONTH(created_at) = MONTH(CURDATE()) AND YEAR(created_at) = YEAR(CURDATE())", [$tid]
-        );
-        $lines = ['## Sales'];
-        $lines[] = '- This month (paid): ' . (int)($month['cnt'] ?? 0)
-            . ' invoices, ₹' . number_format((float)($month['v'] ?? 0), 2);
-        if ($top) {
-            $lines[] = "\nTop customers by revenue:";
-            foreach ($top as $t) {
-                $lines[] = "- {$t['customer_name']}: ₹" . number_format((float)$t['revenue'], 2)
-                    . " ({$t['invoices']} invoices)";
-            }
-        }
-        return implode("\n", $lines);
-    }
-
-    private function ctxOrders(): string
-    {
-        $tid = $this->tid();
-        $stats = $this->safeFetchAll(
-            "SELECT order_status, COUNT(*) AS cnt, COALESCE(SUM(total_amount),0) AS total
-             FROM orders WHERE tenant_id = ? GROUP BY order_status ORDER BY cnt DESC", [$tid]
-        );
-        if (!$stats) return '';
-        $lines = ['## Orders'];
-        foreach ($stats as $s) {
-            $lines[] = "- {$s['order_status']}: {$s['cnt']} (₹" . number_format((float)$s['total'], 2) . ')';
-        }
-        return implode("\n", $lines);
-    }
 
     private function ctxInventory(): string
     {
@@ -751,45 +296,6 @@ class ChatController
         return implode("\n", $lines);
     }
 
-    private function ctxExpenses(): string
-    {
-        $tid = $this->tid();
-        $byCat = $this->safeFetchAll(
-            "SELECT category, COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS total
-             FROM expenses WHERE tenant_id = ?
-               AND expense_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
-             GROUP BY category ORDER BY total DESC LIMIT 10", [$tid]
-        );
-        if (!$byCat) return '';
-        $lines = ['## Expenses (last 90 days, by category)'];
-        foreach ($byCat as $c) {
-            $lines[] = "- {$c['category']}: ₹" . number_format((float)$c['total'], 2) . " ({$c['cnt']} entries)";
-        }
-        return implode("\n", $lines);
-    }
-
-    private function ctxFinance(): string
-    {
-        $tid = $this->tid();
-        $rev = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(total),0) AS v FROM invoices WHERE tenant_id = ? AND status = 'Paid'
-               AND MONTH(created_at) = MONTH(CURDATE()) AND YEAR(created_at) = YEAR(CURDATE())", [$tid]
-        )['v'] ?? 0);
-        $exp = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE tenant_id = ?
-               AND MONTH(expense_date) = MONTH(CURDATE()) AND YEAR(expense_date) = YEAR(CURDATE())", [$tid]
-        )['v'] ?? 0);
-        $outstanding = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(GREATEST(total - COALESCE(amount_paid,0),0)),0) AS v
-             FROM invoices WHERE tenant_id = ? AND status NOT IN ('Paid','Cancelled')", [$tid]
-        )['v'] ?? 0);
-        return "## Finance (this month)\n"
-            . "- Cash in (paid invoices): ₹" . number_format($rev, 2) . "\n"
-            . "- Cash out (expenses): ₹" . number_format($exp, 2) . "\n"
-            . "- Net (cash basis): ₹" . number_format($rev - $exp, 2) . "\n"
-            . "- Outstanding receivables: ₹" . number_format($outstanding, 2);
-    }
-
     private function ctxPayroll(): string
     {
         $tid = $this->tid();
@@ -835,19 +341,7 @@ class ChatController
         $count = (int)($this->safeFetch(
             "SELECT COUNT(*) AS cnt FROM users WHERE tenant_id = ? AND user_type = 'customer' AND is_active = 1", [$tid]
         )['cnt'] ?? 0);
-        $top = $this->safeFetchAll(
-            "SELECT customer_name, COALESCE(SUM(total),0) AS revenue
-             FROM invoices WHERE tenant_id = ? AND status = 'Paid' AND customer_name IS NOT NULL AND customer_name <> ''
-             GROUP BY customer_name ORDER BY revenue DESC LIMIT 5", [$tid]
-        );
-        $lines = ['## Customers'];
-        $lines[] = "- Active customers: $count";
-        if ($top) {
-            $lines[] = 'Top by revenue: ' . implode(', ', array_map(
-                fn($t) => "{$t['customer_name']} (₹" . number_format((float)$t['revenue'], 2) . ')', $top
-            ));
-        }
-        return implode("\n", $lines);
+        return "## Customers\n- Active customers: $count";
     }
 
     private function ctxCrm(): string
@@ -913,23 +407,10 @@ class ChatController
             "SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total),0) AS total
              FROM credit_notes WHERE tenant_id = ? GROUP BY status ORDER BY cnt DESC", [$tid]
         );
-        $recent = $this->safeFetchAll(
-            "SELECT cn.credit_note_number, cn.credit_note_date, cn.status, cn.total,
-                    cn.reason, i.invoice_number, i.customer_name
-             FROM credit_notes cn
-             JOIN invoices i ON i.invoice_id = cn.invoice_id AND i.tenant_id = cn.tenant_id
-             WHERE cn.tenant_id = ?
-             ORDER BY cn.credit_note_date DESC, cn.credit_note_id DESC LIMIT 8", [$tid]
-        );
-        if (!$stats && !$recent) return '';
+        if (!$stats) return '';
         $lines = ['## Credit Notes'];
         foreach ($stats as $s) {
             $lines[] = "- {$s['status']}: {$s['cnt']} (₹" . number_format((float)$s['total'], 2) . ')';
-        }
-        foreach ($recent as $r) {
-            $lines[] = "- #{$r['credit_note_number']} for invoice #{$r['invoice_number']} | "
-                . ($r['customer_name'] ?: 'N/A') . ' | ₹' . number_format((float)$r['total'], 2)
-                . " | {$r['status']} | {$r['credit_note_date']}";
         }
         return implode("\n", $lines);
     }
@@ -1166,22 +647,23 @@ class ChatController
              WHERE tenant_id = ? AND status = 'posted'
                AND MONTH(paid_on) = MONTH(CURDATE()) AND YEAR(paid_on) = YEAR(CURDATE())", [$tid]
         );
-        $receivable = (float)($this->safeFetch(
-            "SELECT COALESCE(SUM(GREATEST(total - COALESCE(amount_paid,0),0)),0) AS v
-             FROM invoices WHERE tenant_id = ? AND status NOT IN ('Paid','Cancelled')", [$tid]
-        )['v'] ?? 0);
-        $payable = (float)($this->safeFetch(
+        $payable = $this->safeFetch(
             "SELECT COALESCE(SUM(GREATEST(total - COALESCE(amount_paid,0),0)),0) AS v
              FROM vendor_bills WHERE tenant_id = ? AND status <> 'void' AND payment_status <> 'paid'", [$tid]
-        )['v'] ?? 0);
-        $in = (float)($cash['cash_in'] ?? 0);
-        $out = (float)($cash['cash_out'] ?? 0);
-        return "## Cash Summary (this month)\n"
-            . '- Posted cash in: ₹' . number_format($in, 2) . "\n"
-            . '- Posted cash out: ₹' . number_format($out, 2) . "\n"
-            . '- Net cash movement: ₹' . number_format($in - $out, 2) . "\n"
-            . '- Outstanding receivables: ₹' . number_format($receivable, 2) . "\n"
-            . '- Outstanding vendor payables: ₹' . number_format($payable, 2);
+        );
+        if (!$cash && !$payable) return '';
+        $lines = ['## Cash Summary (this month)'];
+        if ($cash) {
+            $in = (float)$cash['cash_in'];
+            $out = (float)$cash['cash_out'];
+            $lines[] = '- Posted cash in: ₹' . number_format($in, 2);
+            $lines[] = '- Posted cash out: ₹' . number_format($out, 2);
+            $lines[] = '- Net cash movement: ₹' . number_format($in - $out, 2);
+        }
+        if ($payable) {
+            $lines[] = '- Outstanding vendor payables: ₹' . number_format((float)$payable['v'], 2);
+        }
+        return implode("\n", $lines);
     }
 
     private function ctxPayrollRuns(): string
@@ -1291,7 +773,6 @@ class ChatController
         foreach ($risk as $r) {
             $lines[] = '- Attention: ' . ($r['company_name'] ?: $r['name'])
                 . " | {$r['segment']} / {$r['payment_behavior']}"
-                . ' | outstanding ₹' . number_format((float)$r['outstanding'], 2)
                 . ' | last order ' . ($r['last_order_date'] ?: 'N/A');
         }
         return implode("\n", $lines);
@@ -1469,19 +950,15 @@ class ChatController
         $rows = $this->safeFetchAll(
             "SELECT u.name, u.company_name, u.is_active, u.approval_status,
                     COUNT(DISTINCT dc.dealer_customer_id) AS customers,
-                    COUNT(DISTINCT dpl.price_list_id) AS price_lists,
-                    COALESCE(SUM(CASE WHEN i.status <> 'Cancelled' THEN i.total ELSE 0 END),0) AS sales,
-                    COALESCE(SUM(GREATEST(i.total - COALESCE(i.amount_paid,0),0)),0) AS outstanding
+                    COUNT(DISTINCT dpl.price_list_id) AS price_lists
              FROM users u
              LEFT JOIN dealer_customers dc
                ON dc.dealer_id = u.user_id AND dc.tenant_id = u.tenant_id
              LEFT JOIN dealer_price_lists dpl
                ON dpl.dealer_id = u.user_id AND dpl.tenant_id = u.tenant_id AND dpl.is_active = 1
-             LEFT JOIN orders o ON o.user_id = dc.customer_id AND o.tenant_id = u.tenant_id
-             LEFT JOIN invoices i ON i.order_id = o.order_id AND i.tenant_id = u.tenant_id
              WHERE u.tenant_id = ? AND u.user_type = 'dealer'
              GROUP BY u.user_id
-             ORDER BY sales DESC, u.name ASC LIMIT 12", [$tid]
+             ORDER BY u.name ASC LIMIT 12", [$tid]
         );
         if (!$summary && !$rows) return '';
         $lines = ['## Dealers'];
@@ -1491,8 +968,6 @@ class ChatController
         foreach ($rows as $r) {
             $lines[] = '- ' . ($r['company_name'] ?: $r['name'])
                 . " | {$r['customers']} customers | {$r['price_lists']} price lists"
-                . ' | sales ₹' . number_format((float)$r['sales'], 2)
-                . ' | outstanding ₹' . number_format((float)$r['outstanding'], 2)
                 . " | {$r['approval_status']}";
         }
         return implode("\n", $lines);
@@ -1507,22 +982,8 @@ class ChatController
              FROM gst_compliance_periods WHERE tenant_id = ?
              ORDER BY period_key DESC LIMIT 8", [$tid]
         );
-        $current = $this->safeFetch(
-            "SELECT COUNT(*) AS invoice_count,
-                    COALESCE(SUM(GREATEST(subtotal - COALESCE(discount,0),0)),0) AS taxable,
-                    COALESCE(SUM(cgst_amount),0) AS cgst,
-                    COALESCE(SUM(sgst_amount),0) AS sgst,
-                    COALESCE(SUM(igst_amount),0) AS igst
-             FROM invoices
-             WHERE tenant_id = ? AND LOWER(status) <> 'cancelled'
-               AND MONTH(COALESCE(invoice_date, created_at)) = MONTH(CURDATE())
-               AND YEAR(COALESCE(invoice_date, created_at)) = YEAR(CURDATE())", [$tid]
-        );
+        if (!$periods) return '';
         $lines = ['## GST Compliance'];
-        $output = (float)($current['cgst'] ?? 0) + (float)($current['sgst'] ?? 0) + (float)($current['igst'] ?? 0);
-        $lines[] = '- Current month invoices: ' . (int)($current['invoice_count'] ?? 0)
-            . ' | taxable ₹' . number_format((float)($current['taxable'] ?? 0), 2)
-            . ' | output GST ₹' . number_format($output, 2);
         foreach ($periods as $r) {
             $lines[] = "- {$r['period_key']}: {$r['status']} | taxable ₹"
                 . number_format((float)$r['sales_taxable'], 2)
@@ -1598,106 +1059,6 @@ class ChatController
         return implode("\n", $lines);
     }
 
-    // ── Metrics used by the briefing (each scoped + fault-tolerant) ─────────────
-    private function collectMetrics(): array
-    {
-        $tid = $this->tid();
-
-        $overdueInv = $this->safeFetch(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(GREATEST(total - COALESCE(amount_paid,0),0)),0) AS amt
-             FROM invoices WHERE tenant_id = ?
-               AND status NOT IN ('Paid','Cancelled')
-               AND due_date IS NOT NULL AND due_date < CURDATE()", [$tid]
-        );
-        $unpaidInv = $this->safeFetch(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(GREATEST(total - COALESCE(amount_paid,0),0)),0) AS amt
-             FROM invoices WHERE tenant_id = ? AND status NOT IN ('Paid','Cancelled')", [$tid]
-        );
-        $lowStock = $this->safeFetchAll(
-            "SELECT p.name FROM inventory_stock s
-             JOIN inventory_products p ON p.inv_product_id = s.inv_product_id AND p.tenant_id = s.tenant_id
-             WHERE s.tenant_id = ? AND s.is_low_stock = 1 AND p.is_deleted = 0
-             ORDER BY s.available_quantity ASC LIMIT 5", [$tid]
-        );
-        $lowStockCount = (int)($this->safeFetch(
-            "SELECT COUNT(*) AS cnt FROM inventory_stock s
-             JOIN inventory_products p ON p.inv_product_id = s.inv_product_id AND p.tenant_id = s.tenant_id
-             WHERE s.tenant_id = ? AND s.is_low_stock = 1 AND p.is_deleted = 0", [$tid]
-        )['cnt'] ?? 0);
-        $openPo = $this->safeFetch(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(total),0) AS amt FROM purchase_orders
-             WHERE tenant_id = ? AND status NOT IN ('received','closed','cancelled')", [$tid]
-        );
-        $payroll = $this->safeFetch(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(net_pay),0) AS amt FROM payroll
-             WHERE tenant_id = ? AND month = ? AND status <> 'Paid'", [$tid, date('Y-m')]
-        );
-        $overdueTasks = (int)($this->safeFetch(
-            "SELECT COUNT(*) AS cnt FROM tasks WHERE tenant_id = ? AND due_date < CURDATE() AND status <> 'Completed'", [$tid]
-        )['cnt'] ?? 0);
-        $att = $this->safeFetch(
-            "SELECT SUM(status='Present') AS present, SUM(status='Absent') AS absent, SUM(status='Leave') AS on_leave
-             FROM attendance WHERE tenant_id = ? AND date = ?", [$tid, date('Y-m-d')]
-        );
-        $pipeline = $this->safeFetch(
-            "SELECT COUNT(*) AS cnt, COALESCE(SUM(value),0) AS v FROM crm_deals
-             WHERE tenant_id = ? AND stage NOT IN ('won','lost')", [$tid]
-        );
-        $pendingQuotes = (int)($this->safeFetch(
-            "SELECT COUNT(*) AS cnt FROM quotes WHERE tenant_id = ? AND status = 'pending'", [$tid]
-        )['cnt'] ?? 0);
-
-        return [
-            'overdue_invoices' => ['count' => (int)($overdueInv['cnt'] ?? 0), 'amount' => (float)($overdueInv['amt'] ?? 0)],
-            'unpaid_invoices'  => ['count' => (int)($unpaidInv['cnt'] ?? 0),  'amount' => (float)($unpaidInv['amt'] ?? 0)],
-            'low_stock'        => ['count' => $lowStockCount, 'names' => implode(', ', array_map(fn($r) => $r['name'], $lowStock))],
-            'open_pos'         => ['count' => (int)($openPo['cnt'] ?? 0),     'amount' => (float)($openPo['amt'] ?? 0)],
-            'pending_payroll'  => ['count' => (int)($payroll['cnt'] ?? 0),    'amount' => (float)($payroll['amt'] ?? 0)],
-            'overdue_tasks'    => $overdueTasks,
-            'attendance'       => [
-                'present'  => (int)($att['present'] ?? 0),
-                'absent'   => (int)($att['absent'] ?? 0),
-                'on_leave' => (int)($att['on_leave'] ?? 0),
-            ],
-            'pipeline'      => ['open_count' => (int)($pipeline['cnt'] ?? 0), 'open_value' => (float)($pipeline['v'] ?? 0)],
-            'pending_quotes'=> $pendingQuotes,
-        ];
-    }
-
-    /** One-paragraph NL summary of the briefing items (best-effort). */
-    private function briefingSummary(array $items): string
-    {
-        if (!$items) {
-            return "You're all caught up — nothing needs your immediate attention right now.";
-        }
-
-        $facts = [];
-        foreach ($items as $it) {
-            $facts[] = "- {$it['title']}: {$it['detail']}";
-        }
-        $factText = implode("\n", $facts);
-
-        $messages = [
-            ['role' => 'system', 'content' =>
-                'You are a concise business assistant. Given a list of items needing the owner\'s '
-                . 'attention, write ONE short paragraph (max 3 sentences) summarising the priorities. '
-                . 'Use the exact numbers given. Do not add facts. Use ₹ for money.'],
-            ['role' => 'user', 'content' => "Items:\n" . $factText],
-        ];
-
-        try {
-            return $this->callGroqSoft($messages, 200) ?? $this->plainSummary($items);
-        } catch (\Throwable $e) {
-            return $this->plainSummary($items);
-        }
-    }
-
-    private function plainSummary(array $items): string
-    {
-        $titles = array_map(fn($it) => $it['title'], $items);
-        return 'Needs attention: ' . implode('; ', $titles) . '.';
-    }
-
     // ── Groq wrappers ───────────────────────────────────────────────────────────
 
     private function callGroq(array $messages, int $maxTokens): string
@@ -1707,17 +1068,6 @@ class ChatController
         } catch (\Throwable $e) {
             error_log('[Chat] Groq error: ' . $e->getMessage());
             Response::error('AI service unavailable. Please try again.', 503);
-        }
-    }
-
-    /** Like callGroq but returns null on failure instead of aborting the request. */
-    private function callGroqSoft(array $messages, int $maxTokens): ?string
-    {
-        try {
-            return GroqClient::chat($messages, $maxTokens);
-        } catch (\Throwable $e) {
-            error_log('[Chat] Groq soft error: ' . $e->getMessage());
-            return null;
         }
     }
 
@@ -1748,33 +1098,5 @@ class ChatController
             error_log('[Chat] query skipped: ' . $e->getMessage());
             return [];
         }
-    }
-
-    // ── Legacy session helpers (unchanged) ──────────────────────────────────────
-
-    private function ensureSession(string $sessionId, ?int $userId): void
-    {
-        Database::execute(
-            "INSERT IGNORE INTO chat_sessions (tenant_id, session_id, user_id) VALUES (?, ?, ?)",
-            [Database::tenantId(), $sessionId, $userId]
-        );
-    }
-
-    private function saveMessage(string $sessionId, string $role, string $content): void
-    {
-        Database::execute(
-            "INSERT INTO chat_messages (tenant_id, session_id, role, content) VALUES (?, ?, ?, ?)",
-            [Database::tenantId(), $sessionId, $role, $content]
-        );
-    }
-
-    private function getHistory(string $sessionId, int $limit): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT role, content FROM chat_messages
-             WHERE session_id = ? AND tenant_id = ? ORDER BY created_at DESC LIMIT ?",
-            [$sessionId, Database::tenantId(), $limit]
-        );
-        return array_reverse($rows);
     }
 }

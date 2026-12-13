@@ -219,26 +219,5 @@
       "notes": { "type": "string", "label": "notes" },
       "due_at": { "type": "datetime", "label": "due date/time" }
     }
-  },
-  "POST /admin/invoices/{id}/payments": {
-    "label": "Record an invoice payment",
-    "module": "invoices",
-    "description": "Record money received against an invoice. id (the invoice) comes from the URL. amount is in rupees and must not exceed the balance due. payment_mode is required.",
-    "required": {
-      "amount": { "type": "float", "label": "amount", "min": 0.01 },
-      "payment_mode": { "type": "enum", "label": "payment mode", "values": ["Cash","Bank Transfer","UPI","Cheque","Card"] }
-    },
-    "optional": {
-      "payment_date": { "type": "date", "label": "payment date" },
-      "reference": { "type": "string", "label": "reference number" },
-      "notes": { "type": "string", "label": "notes" }
-    }
-  },
-  "POST /admin/invoices/{id}/reminders": {
-    "label": "Send a payment reminder",
-    "module": "invoices",
-    "description": "Email the customer a reminder for an unpaid invoice. id (the invoice) comes from the URL. Takes no other fields — the invoice must have an outstanding balance.",
-    "required": {},
-    "optional": {}
   }
 }

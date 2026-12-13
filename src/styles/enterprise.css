@@ -350,8 +350,7 @@ html[data-ui="enterprise"] .animate-pulse.bg-muted {
 
 /* ── Tabs ─────────────────────────────────────────────────────────────────── */
 
-/* The default tab strip becomes an underline strip: plain labels on one rule, the chosen one blue with a bar under it.
-   A two-way switch (SegmentedTabs) is not a strip of pages: it keeps its filled choice. */
+/* The default tab strip uses underlined tabs. A tablist marked data-segmented keeps its filled choice. */
 html[data-ui="enterprise"] [role="tablist"].bg-muted:not([data-segmented]) {
   height: auto;
   gap: 0.25rem;

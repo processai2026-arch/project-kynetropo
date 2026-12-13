@@ -5,6 +5,7 @@ ALTER TABLE products RENAME COLUMN id TO product_id;
 -- HR's historical foreign keys reference employee_key alone.
 ALTER TABLE employees ADD UNIQUE KEY (id), DROP PRIMARY KEY,
     ADD COLUMN employee_key VARCHAR(12) NOT NULL, ADD PRIMARY KEY (employee_key);
+-- The historical order, invoice, and chat migrations still need these stubs to replay.
 ALTER TABLE orders ADD COLUMN payment_status VARCHAR(20) DEFAULT NULL,
     ADD COLUMN tracking_number VARCHAR(100) DEFAULT NULL, ADD COLUMN cancel_reason VARCHAR(255) DEFAULT NULL;
 

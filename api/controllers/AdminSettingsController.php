@@ -1,27 +1,10 @@
 <?php
 declare(strict_types=1);
 
-// Require NotificationSettings for notification toggle documentation and examples
-require_once __DIR__ . '/../services/NotificationSettings.php';
-
 /**
  * Admin Settings Controller
  * GET /admin/settings — all settings structured by section
  * PUT /admin/settings — update any section (company / contact / calculator / notifications)
- *
- * Notification Toggles:
- * ─────────────────────
- * The Settings page exposes three notification toggles:
- *   - order_alerts:  Sent when new orders arrive. Gated by NotificationSettings::enabled('order_alerts')
- *   - low_stock:     Sent when inventory falls below threshold. Gated by NotificationSettings::enabled('low_stock')
- *   - new_customer:  Sent when new customers register. Gated by NotificationSettings::enabled('new_customer')
- *
- * To send a notification email, check the toggle first:
- *   if (NotificationSettings::enabled('order_alerts')) {
- *       // send email
- *   }
- *
- * See api/services/NotificationSettings.php for the gate implementation.
  */
 class AdminSettingsController
 {

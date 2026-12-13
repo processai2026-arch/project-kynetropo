@@ -286,23 +286,8 @@
 
 /* ── How many columns a field grid actually gets ──────────────────────────────
  *
- * `DetailFieldGrid` asks for its columns with Tailwind's `sm:` and `xl:`, and
- * those are VIEWPORT breakpoints. That is the bug the sidebar cards were
- * showing: on a wide screen the page is past `xl`, so a card sitting in the
- * narrow right-hand column of a three-column layout still split itself into two
- * or three columns. Two label-and-value pairs inside 480px leaves each value
- * about forty pixels, and `overflow-wrap: anywhere` then does as it is told —
- * which is how "8 Sep 2026, 7:43 pm" came out as a vertical strip one character
- * wide.
- *
- * The question was never how wide the WINDOW is. It is how wide this card is.
- * So the panel body becomes a size container and the grid answers to that,
- * which fixes every card at once — the ones reported and the ones that would
- * have gone the same way next time a page put a field grid in a sidebar.
- *
- * These override the Tailwind classes on specificity (two compound selectors
- * against one class), so the call sites keep working untouched and a page that
- * asks for three columns still gets three wherever there is room for three.
+ * Field grids in detail panels respond to the panel body's width. Narrow
+ * sidebar cards use fewer columns so label-and-value pairs stay readable.
  */
 .record-detail [data-panel-body] { container-type: inline-size; }
 

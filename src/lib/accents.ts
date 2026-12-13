@@ -84,5 +84,3 @@ export const MODULE: Record<string, Accent> = {
   Team: "emerald",
   System: "slate",
 };
-
-export const accentOf = (a: Accent): AccentClasses => ACCENTS[a];

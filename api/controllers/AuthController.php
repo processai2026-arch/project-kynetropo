@@ -4,75 +4,6 @@ declare(strict_types=1);
 $a=1;
 class AuthController
 {
-    // ─── POST /auth/register ─────────────────────────────────────────────────
-    // new chnages in api
-    public function register(Request $request): void
-    {
-        $isDealer = strtolower($request->input('user_type', '')) === 'dealer';
-
-        $rules = [
-            'user_type' => 'required|in:customer,Customer,dealer,Dealer',
-            'name' => 'required|string|min:2|max:100',
-            'phone' => 'required|phone',
-            'email' => 'required|email|max:100',
-            'password' => 'required|min:8|max:72',
-        ];
-
-        if ($isDealer) {
-            $rules['company_name'] = 'required|string|max:150';
-            $rules['address'] = 'required|string|max:500';
-            $rules['gst_number'] = 'required|gst';
-        }
-
-        Validator::make($request->only(array_keys($rules)), $rules)->validate();
-
-        try {
-            // NEW: Get user data and add approval fields
-            $userData = $request->only([
-                'name',
-                'email',
-                'phone',
-                'user_type',
-                'company_name',
-                'address',
-                'city',
-                'state',
-                'pincode',
-                'gst_number',
-                'udyam_number',
-                'password',
-            ]);
-            
-            // NEW: Add approval status fields
-            $userData['approval_status'] = 'pending';
-            $userData['is_active'] = false;
-            
-            $userId = User::create($userData);
-            $dealerLink = strtolower((string)$userData['user_type']) === 'customer'
-                ? DealerNetwork::linkDirectRegistration($userId)
-                : ['status' => 'not_applicable'];
-        } catch (AppException $e) {
-            Response::error($e->getMessage(), $e->getCode());
-        }
-
-        $user = User::findById($userId);
-        
-        // NEW: Send pending approval email
-        $this->sendPendingApprovalEmail($user['email'], $user['name']);
-        
-        // MODIFIED: Don't issue tokens, return pending status instead
-        Response::success(
-            [
-                'user_id' => $userId,
-                'approval_status' => 'pending',
-                'dealer_link' => $dealerLink ?? ['status' => 'skipped'],
-                'message' => 'Registration submitted successfully. Your account is pending admin approval.',
-            ],
-            'Registration submitted. Awaiting admin approval.',
-            201
-        );
-    }
-
     // ─── POST /auth/login ────────────────────────────────────────────────────
 
     public function login(Request $request): void
@@ -631,48 +562,6 @@ class AuthController
              VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND), NOW())',
             [$userId, hash('sha256', $rawToken), $expirySeconds]
         );
-    }
-    
-    /**
-     * Send pending approval email to user
-     */
-    private function sendPendingApprovalEmail(string $email, string $name): void
-    {
-        $subject = "Registration Received - Pending Approval";
-        $message = "
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <style>
-                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-                    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                    .header { background-color: #4CAF50; color: white; padding: 20px; text-align: center; }
-                    .content { padding: 20px; background-color: #f9f9f9; }
-                    .footer { padding: 20px; text-align: center; font-size: 12px; color: #666; }
-                </style>
-            </head>
-            <body>
-                <div class='container'>
-                    <div class='header'>
-                        <h1>Kynetropo</h1>
-                    </div>
-                    <div class='content'>
-                        <h2>Hello {$name},</h2>
-                        <p>Thank you for registering with Kynetropo!</p>
-                        <p>Your account is currently <strong>pending admin approval</strong>. You will receive an email notification once your account has been reviewed and approved.</p>
-                        <p>This process typically takes <strong>24-48 hours</strong>.</p>
-                        <p>If you have any questions, please don't hesitate to contact our support team.</p>
-                    </div>
-                    <div class='footer'>
-                        <p>Best regards,<br>Kynetropo Team</p>
-                        <p>&copy; " . date('Y') . " Kynetropo. All rights reserved.</p>
-                    </div>
-                </div>
-            </body>
-            </html>
-        ";
-        
-        $this->sendEmail($email, $subject, $message);
     }
     
         /**

@@ -8,11 +8,6 @@ declare(strict_types=1);
  * report id, which either names a definition in ReportRegistry or does not run
  * at all, plus an optional date range that is bound as parameters. Everything
  * else about the query is fixed in code.
- *
- * Not to be confused with AdminReportsController, which serves the inventory
- * and stock reports under /admin/reports. This one lives under /admin/ops/reports
- * with the rest of the client-and-project module, so the two never collide --
- * they did on the first attempt, and the older route quietly won.
  */
 final class AdminOpsReportController
 {

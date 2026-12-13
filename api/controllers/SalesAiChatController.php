@@ -42,19 +42,7 @@ class SalesAiChatController
         'POST /admin/crm/deals',
         'PUT /admin/crm/deals/',
         'POST /admin/crm/activities',
-        // Invoices — money in and reminders only. Deliberately NOT a broad
-        // '/admin/invoices/' prefix: that would also match invoice creation,
-        // GST and recurring endpoints. The AI may only touch these two tails,
-        // matched by the {id} segment in the middle.
-        'POST /admin/invoices',   // guarded below by requiring a /payments or /reminders tail
     ];
-
-    /**
-     * A second gate specifically for invoices: only the payment and reminder
-     * sub-paths are permitted, never bare invoice creation. Applied inside
-     * isAllowedPath().
-     */
-    private const INVOICE_TAILS = ['/payments', '/reminders'];
 
     private const MAX_ROWS              = 40;
     private const MAX_READ_HOPS         = 2;
@@ -151,21 +139,6 @@ class SalesAiChatController
             ],
             'like'  => ['search'],
             'order' => 'ORDER BY value DESC',
-        ],
-        'invoices' => [
-            'label' => 'Invoices — totals, amount paid, balance, status (paid / unpaid / overdue)',
-            'sql'   => "SELECT invoice_id, invoice_number, customer_name, invoice_date, due_date, total, COALESCE(amount_paid,0) AS amount_paid, COALESCE(payment_status, status) AS payment_status FROM invoices WHERE tenant_id = ?",
-            'filters' => [
-                'search'  => "(invoice_number LIKE ? OR customer_name LIKE ?)",
-                'status'  => "COALESCE(payment_status, status) = ?",
-                'overdue' => "(due_date < CURDATE() AND COALESCE(amount_paid,0) < total)",
-                'from'    => "invoice_date >= ?",
-                'to'      => "invoice_date <= ?",
-            ],
-            'like'  => ['search'],
-            'search_repeats' => 2,
-            'flags' => ['overdue'],
-            'order' => 'ORDER BY invoice_date DESC',
         ],
     ];
 
@@ -886,7 +859,6 @@ SYSPROMPT;
             'ops_clients' => 'id',
             'crm_leads'   => 'lead_id',
             'crm_deals'   => 'deal_id',
-            'invoices'    => 'invoice_id',
         ];
         if (!isset($pk[$table])) return true;   // unknown ref table — let the API validate
         $col = $pk[$table];
@@ -926,19 +898,8 @@ SYSPROMPT;
     {
         $method = strtoupper($method);
 
-        // Invoices are special-cased: a POST to /admin/invoices is only allowed
-        // when it targets an existing invoice's /payments or /reminders tail.
-        // Bare "POST /admin/invoices" (create) and other sub-paths are refused.
-        if ($method === 'POST' && str_starts_with($path, '/admin/invoices')) {
-            foreach (self::INVOICE_TAILS as $tail) {
-                if (str_ends_with($path, $tail)) return true;
-            }
-            return false;
-        }
-
         $key = $method . ' ' . $path;
         foreach (self::ALLOWED_PATHS as $prefix) {
-            if ($prefix === 'POST /admin/invoices') continue;   // handled above
             if (str_starts_with($key, $prefix)) return true;
         }
         return false;
@@ -976,13 +937,12 @@ SYSPROMPT;
         if (str_starts_with($path, '/admin/sales/calls'))      return ['label' => 'View call history', 'route' => '/sales/calls'];
         if (str_starts_with($path, '/admin/sales/tasks'))      return ['label' => 'View tasks', 'route' => '/sales/tasks'];
         if (str_starts_with($path, '/admin/sales/challenges')) return ['label' => 'View challenges', 'route' => '/sales/challenges'];
-        // CRM and Invoices are served by a different frontend than the one this
+        // CRM is served by a different frontend than the one this
         // assistant lives in, so there is no in-app route to deep-link to here.
         // The action still succeeds; we simply omit a "go and look" link rather
         // than hand back one that would 404. Returning an empty route signals
         // the client to show no link button.
         if (str_starts_with($path, '/admin/crm'))      return ['label' => '', 'route' => ''];
-        if (str_starts_with($path, '/admin/invoices')) return ['label' => '', 'route' => ''];
         return ['label' => 'Open Sales', 'route' => '/sales'];
     }
 

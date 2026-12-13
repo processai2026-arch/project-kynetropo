@@ -258,6 +258,37 @@ if ($ready) {
         }
     });
 
+    $run('Dashboard chat history and ownership', static function () use ($http, $db, $admin, $password) {
+        expectThat($admin !== null, 'Admin sign-in prerequisite failed.');
+        $owner = $db->prepare('SELECT user_id FROM users WHERE tenant_id = 1 AND email = ?');
+        $thread = $db->prepare('INSERT INTO chat_conversations (tenant_id, user_id, title) VALUES (1, ?, ?)');
+        $message = $db->prepare('INSERT INTO chat_conversation_messages (tenant_id, conversation_id, role, content) VALUES (1, ?, ?, ?)');
+        $sessions = [];
+        foreach ([QA_ADMIN, QA_SALES] as $email) {
+            $owner->execute([$email]);
+            $thread->execute([(int)$owner->fetchColumn(), 'QA dashboard thread']);
+            $sessions[$email] = (int)$db->lastInsertId();
+            $message->execute([$sessions[$email], 'user', 'QA chat message']);
+        }
+
+        $path = '/chat/history?session_id=' . $sessions[QA_ADMIN];
+        $http->json('GET', $path, 401);
+        $history = $http->json('GET', $path, 200, $admin);
+        expectThat(count($history) === 1 && ($history[0]['role'] ?? null) === 'user'
+            && ($history[0]['content'] ?? null) === 'QA chat message', 'Dashboard history must return the owner’s messages as an array.');
+        expectThat($http->json('GET', '/chat/history?session_id=' . $sessions[QA_SALES], 200, $admin) === [],
+            'Dashboard history exposed a different user’s conversation.');
+        expectThat($http->json('GET', '/chat/history?session_id=' . str_repeat('ab', 16), 200, $admin) === [],
+            'An obsolete browser session must return empty history.');
+
+        $other = login($http, QA_OTHER, $password, 2, 'owner');
+        try {
+            expectThat($http->json('GET', $path, 200, $other['token']) === [], 'Dashboard history exposed another tenant’s conversation.');
+        } finally {
+            $http->json('POST', '/auth/logout', 200, $other['token'], ['refresh_token' => $other['refresh_token']]);
+        }
+    });
+
     $run('Tenant-scoped client and project reads and writes', static function () use ($http, $db, $admin, $password) {
         expectThat($admin !== null, 'Admin sign-in prerequisite failed.');
         $session = login($http, QA_OTHER, $password, 2, 'owner');

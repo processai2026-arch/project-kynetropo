@@ -1,8 +1,8 @@
 {
-    "started_at": "2026-12-13T09:21:53+00:00",
+    "started_at": "2026-12-13T10:01:08+00:00",
     "api": "http://127.0.0.1:8021/api",
-    "database": "kynetropo_qa_test",
-    "passed": 10,
+    "database": "kynetropo_live_shape_qa_test",
+    "passed": 11,
     "failed": 0,
     "cases": [
         {
@@ -146,7 +146,7 @@
             "case": "Read-only GET sweep",
             "status": "PASS",
             "observations": {
-                "routes_per_role": 51
+                "routes_per_role": 49
             },
             "http": [
                 {
@@ -173,19 +173,7 @@
                     "role": "admin"
                 },
                 {
-                    "request": "GET /admin/customers/health",
-                    "expected_status": 200,
-                    "actual_status": 200,
-                    "role": "admin"
-                },
-                {
                     "request": "GET /admin/notifications",
-                    "expected_status": 200,
-                    "actual_status": 200,
-                    "role": "admin"
-                },
-                {
-                    "request": "GET /admin/reports",
                     "expected_status": 200,
                     "actual_status": 200,
                     "role": "admin"
@@ -479,21 +467,9 @@
                     "role": "sales"
                 },
                 {
-                    "request": "GET /admin/customers/health",
-                    "expected_status": 403,
-                    "actual_status": 403,
-                    "role": "sales"
-                },
-                {
                     "request": "GET /admin/notifications",
                     "expected_status": 200,
                     "actual_status": 200,
-                    "role": "sales"
-                },
-                {
-                    "request": "GET /admin/reports",
-                    "expected_status": 403,
-                    "actual_status": 403,
                     "role": "sales"
                 },
                 {
@@ -504,8 +480,8 @@
                 },
                 {
                     "request": "GET /chat/history",
-                    "expected_status": 400,
-                    "actual_status": 400,
+                    "expected_status": 403,
+                    "actual_status": 403,
                     "role": "sales"
                 },
                 {
@@ -765,6 +741,48 @@
                     "expected_status": 200,
                     "actual_status": 200,
                     "role": "sales"
+                },
+                {
+                    "request": "POST /auth/logout",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Dashboard chat history and ownership",
+            "status": "PASS",
+            "observations": [],
+            "http": [
+                {
+                    "request": "GET /chat/history?session_id=1",
+                    "expected_status": 401,
+                    "actual_status": 401
+                },
+                {
+                    "request": "GET /chat/history?session_id=1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /chat/history?session_id=2",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /chat/history?session_id=abababababababababababababababab",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /auth/login",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /chat/history?session_id=1",
+                    "expected_status": 200,
+                    "actual_status": 200
                 },
                 {
                     "request": "POST /auth/logout",

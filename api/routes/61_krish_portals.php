@@ -7,9 +7,7 @@
 
 $router->get('/admin/customers',                   [AdminCustomerController::class, 'index'],   'admin');
 $router->post('/admin/customers',                  [AdminCustomerController::class, 'store'],   'admin');
-$router->get('/admin/customers/{id}',              [AdminCustomerController::class, 'show'],    'admin');
 $router->put('/admin/customers/{id}',              [AdminCustomerController::class, 'update'],  'admin');
-$router->delete('/admin/customers/{id}',           [AdminCustomerController::class, 'destroy'], 'admin');
 
 $router->get('/admin/employees',                   [AdminKrishEmployeeController::class, 'index'],   'admin');
 $router->post('/admin/employees',                  [AdminKrishEmployeeController::class, 'store'],   'admin');
