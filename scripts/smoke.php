@@ -170,6 +170,8 @@ $listEndpoints = [
     'GET /admin/notifications'          => '/admin/notifications',
     // Sales
     'GET /admin/sales/dashboard'        => '/admin/sales/dashboard',
+    'GET /admin/sales/activity'         => '/admin/sales/activity',
+    'GET /admin/sales/feed'             => '/admin/sales/feed',
     'GET /admin/sales/leads'            => '/admin/sales/leads',
     'GET /admin/sales/followups'        => '/admin/sales/followups',
     'GET /admin/sales/meetings'         => '/admin/sales/meetings',

@@ -35,6 +35,7 @@ $router->delete('/admin/sales-ai/conversations/{id}',    [SalesAiChatController:
 // Dashboard + activity
 $router->get('/admin/sales/dashboard',                   [AdminSalesDashboardController::class, 'index'],        'admin');
 $router->get('/admin/sales/activity',                    [AdminSalesDashboardController::class, 'activity'],     'admin');
+$router->get('/admin/sales/feed',                        [AdminSalesDashboardController::class, 'feed'],         'admin');
 $router->get('/admin/sales/notifications',               [AdminSalesDashboardController::class, 'notifications'],'admin');
 
 // Leads (static segments registered before {id})
