@@ -8,10 +8,10 @@ import { toast } from "sonner";
 import { salesMeetingsApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { MeetingFormDialog, MeetingOutcomeDialog } from "@/components/sales/MeetingDialogs";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { CommentButton, CommentThreadDialog } from "@/components/sales/CommentThread";
 import { MeetingLink, TemperatureBadge, formatDate, formatTime, humanise } from "@/components/sales/SalesBits";
 import type { SalesMeeting } from "@/types/sales";
@@ -151,7 +151,7 @@ export default function SalesMeetings() {
                 <span
                   className={cn(
                     "capitalize",
-                    m.status === "completed" && "text-emerald-700",
+                    m.status === "completed" && "text-success-foreground phone-skin:text-emerald-700",
                     m.status === "cancelled" && "text-muted-foreground line-through",
                   )}
                 >

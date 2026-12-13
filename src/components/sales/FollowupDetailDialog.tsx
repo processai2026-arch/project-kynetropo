@@ -149,7 +149,7 @@ export function FollowupDetailDialog({
               {f.status === "completed" && (
                 <div className="rounded-xl bg-muted/50 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-success-foreground phone-skin:text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" />
                       Completed {formatDateTime(f.completed_at)}
                     </p>
@@ -256,7 +256,7 @@ function PhoneFollowup({ f, onClose, onEdit, onCloseFollowup, onCompleted }: {
               </a>
             )}
             {whatsapp && (
-              <a href={whatsapp} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-500/10 font-medium text-emerald-700 active:bg-emerald-500/20 dark:text-emerald-300">
+              <a href={whatsapp} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-success-foreground/10 phone-skin:bg-emerald-500/10 font-medium text-success-foreground phone-skin:text-emerald-700 active:bg-success-foreground/20 phone-skin:active:bg-emerald-500/20 dark:phone-skin:text-emerald-300">
                 <MessageCircle className="h-4 w-4" />WhatsApp
               </a>
             )}
@@ -277,7 +277,7 @@ function PhoneFollowup({ f, onClose, onEdit, onCloseFollowup, onCompleted }: {
       {f.status === "completed" && (
         <section className="rounded-2xl border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" />Completed {formatDateTime(f.completed_at)}</p>
+            <p className="flex items-center gap-1.5 font-medium text-success-foreground phone-skin:text-emerald-700 dark:phone-skin:text-emerald-400"><CheckCircle2 className="h-4 w-4" />Completed {formatDateTime(f.completed_at)}</p>
             <OutcomeBadge value={f.outcome} />
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{f.outcome_notes || "No outcome notes were written."}</p>

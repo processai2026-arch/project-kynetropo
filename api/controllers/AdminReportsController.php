@@ -58,16 +58,17 @@ class AdminReportsController
 
     private function sales(string $from, string $to): array
     {
+        [$orderId, $customerJoin, $customerName] = $this->invoiceOrderJoin();
         $rows = Database::fetchAll(
             "SELECT DATE(i.created_at) AS date,
                     COALESCE(i.invoice_number, 'Unknown') AS reference,
                     'Invoice'          AS category,
-                    COALESCE(i.customer_name, u.name, 'Unknown') AS party,
+                    COALESCE(i.customer_name, $customerName, 'Unknown') AS party,
                     i.total            AS amount,
                     COALESCE(i.status, 'Unknown') AS status
              FROM invoices i
-             LEFT JOIN orders o ON o.order_id = i.order_id
-             LEFT JOIN users  u ON u.user_id  = o.user_id
+             LEFT JOIN orders o ON o.$orderId = i.order_id AND o.tenant_id = i.tenant_id
+             $customerJoin
              WHERE i.tenant_id = ? AND DATE(i.created_at) BETWEEN ? AND ?
              ORDER BY i.created_at DESC",
             [Database::tenantId(), $from, $to]
@@ -77,15 +78,24 @@ class AdminReportsController
 
     private function orders(string $from, string $to): array
     {
+        $orderStatus = 'o.order_status';
+        $party = 'u.name';
+        $joins = 'JOIN users u ON u.user_id = o.user_id AND u.tenant_id = o.tenant_id';
+        if (!$this->ordersUseUserIds()) {
+            $orderStatus = 'o.status';
+            $party = 'c.name';
+            $joins = 'JOIN customers c ON c.id = o.customer_id AND c.tenant_id = o.tenant_id
+                      LEFT JOIN users u ON u.user_id = c.user_id AND u.tenant_id = c.tenant_id';
+        }
         $rows = Database::fetchAll(
             "SELECT DATE(o.created_at) AS date,
                     COALESCE(o.order_number, 'Unknown') AS reference,
                     CASE u.user_type WHEN 'dealer' THEN 'Wholesale' ELSE 'Retail' END AS category,
-                    COALESCE(u.name, 'Unknown') AS party,
+                    COALESCE($party, 'Unknown') AS party,
                     o.total_amount     AS amount,
-                    COALESCE(o.order_status, 'Unknown') AS status
+                    COALESCE($orderStatus, 'Unknown') AS status
              FROM orders o
-             JOIN users u ON u.user_id = o.user_id AND u.tenant_id = o.tenant_id
+             $joins
              WHERE o.tenant_id = ? AND DATE(o.created_at) BETWEEN ? AND ?
              ORDER BY o.created_at DESC",
             [Database::tenantId(), $from, $to]
@@ -95,17 +105,18 @@ class AdminReportsController
 
     private function payments(string $from, string $to): array
     {
+        [$orderId, $customerJoin, $customerName] = $this->invoiceOrderJoin();
         // Inflows: paid invoices  |  Outflows: expenses
         $inflows = Database::fetchAll(
             "SELECT DATE(COALESCE(i.updated_at, i.created_at)) AS date,
                     COALESCE(i.invoice_number, 'Unknown') AS reference,
                     'Inflow'           AS category,
-                    COALESCE(i.customer_name, u.name, 'Unknown') AS party,
+                    COALESCE(i.customer_name, $customerName, 'Unknown') AS party,
                     i.total            AS amount,
                     'Cleared'          AS status
              FROM invoices i
-             LEFT JOIN orders o ON o.order_id = i.order_id
-             LEFT JOIN users  u ON u.user_id  = o.user_id
+             LEFT JOIN orders o ON o.$orderId = i.order_id AND o.tenant_id = i.tenant_id
+             $customerJoin
              WHERE LOWER(COALESCE(i.payment_status, o.payment_status)) = 'paid'
                AND i.tenant_id = ?
                AND DATE(COALESCE(i.updated_at, i.created_at)) BETWEEN ? AND ?",
@@ -125,6 +136,21 @@ class AdminReportsController
         $rows = array_merge($inflows, $outflows);
         usort($rows, fn($a, $b) => strcmp((string)$b['date'], (string)$a['date']));
         return self::castAmount($rows);
+    }
+
+    // The old storefront links orders directly to users. The checked-in
+    // orders schema links them through the customer register.
+    private function ordersUseUserIds(): bool
+    {
+        return Database::fetch("SHOW COLUMNS FROM orders WHERE Field = 'order_id'") !== null;
+    }
+
+    private function invoiceOrderJoin(): array
+    {
+        if ($this->ordersUseUserIds()) {
+            return ['order_id', 'LEFT JOIN users u ON u.user_id = o.user_id AND u.tenant_id = o.tenant_id', 'u.name'];
+        }
+        return ['id', 'LEFT JOIN customers c ON c.id = o.customer_id AND c.tenant_id = o.tenant_id', 'c.name'];
     }
 
     private function expenses(string $from, string $to): array

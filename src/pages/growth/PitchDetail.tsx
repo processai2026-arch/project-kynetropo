@@ -1,3 +1,4 @@
+import { STATUS_TONES } from "@/lib/statusTones";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -11,19 +12,19 @@ import {
   CalendarDays, Calculator, FileText, IndianRupee, MapPin, Megaphone, Pencil, StickyNote, Tag, Trash2, TrendingUp, Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader } from "@/components/RecordProfileHeader";
-import { DetailStats, DetailWorkspace } from "@/components/DetailStats";
-import { StatCard } from "@/components/StatCard";
-import { SectionCard } from "@/components/SectionCard";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader } from "@/components/shared/RecordProfileHeader";
+import { DetailStats, DetailWorkspace } from "@/components/shared/DetailStats";
+import { StatCard } from "@/components/shared/StatCard";
+import { Panel } from "@/components/shared/Panel";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { PITCH_TYPES, PitchDeleteDialog, PitchFormDialog, RoiText, inr } from "./components/PitchDialogs";
 
 import { useGoBack } from "@/hooks/useGoBack";
 const QUOTE_STYLES: Record<string, string> = {
-  sent:     "bg-amber-50 text-amber-700 border-amber-200",
-  accepted: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  rejected: "bg-red-50 text-red-600 border-red-200",
+  sent:     STATUS_TONES.warning,
+  accepted: STATUS_TONES.success,
+  rejected: STATUS_TONES.danger,
 };
 const QUOTE_WORD: Record<string, string> = { sent: "waiting", accepted: "accepted", rejected: "rejected" };
 
@@ -93,11 +94,11 @@ export default function PitchDetail() {
 
       <DetailWorkspace
         main={
-          <SectionCard
+          <Panel
             title={`Leads from this event (${leads.length})`}
             subtitle="Leads and customers whose source is this event — pick it in Source when adding one"
             icon={Users}
-            bodyPadding=""
+            flush
           >
             <ScrollableX>
               <table className="w-full text-sm">
@@ -124,7 +125,7 @@ export default function PitchDetail() {
                       </td>
                       <td className="py-3 px-4">
                         <Badge variant="outline" className={cn("text-xs capitalize whitespace-nowrap",
-                          l.won ? "border-emerald-200 bg-emerald-50 text-emerald-700" : l.lost ? "border-red-200 bg-red-50 text-red-600" : "")}>
+                          l.won ? "border-success-border bg-success-surface text-success-foreground" : l.lost ? "border-danger-border bg-danger-surface text-danger-foreground" : "")}>
                           {whereNow(l) || "—"}
                         </Badge>
                         {l.assigned_to_name && <div className="mt-0.5 text-xs text-muted-foreground">{l.assigned_to_name}</div>}
@@ -140,7 +141,7 @@ export default function PitchDetail() {
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {l.won ? <>
-                          <span className="font-medium text-emerald-700">{inr(l.revenue)}</span>
+                          <span className="font-medium text-success-foreground">{inr(l.revenue)}</span>
                           <div className="text-xs text-muted-foreground">
                             {l.revenue_from === "project" ? `project quoted${l.projects > 1 ? ` (${l.projects})` : ""}` : l.revenue_from === "quotation" ? "accepted quote" : "no amount yet"}
                           </div>
@@ -152,10 +153,10 @@ export default function PitchDetail() {
                 </tbody>
               </table>
             </ScrollableX>
-          </SectionCard>
+          </Panel>
         }
         side={data && <>
-          <SectionCard title="How the ROI is worked out" icon={Calculator}>
+          <Panel title="How the ROI is worked out" icon={Calculator}>
             <dl className="space-y-2.5 text-sm">
               {[
                 { label: "Spend", value: inr(data.spend), note: "Travel, food, registration" },
@@ -171,8 +172,8 @@ export default function PitchDetail() {
                 </div>
               ))}
             </dl>
-          </SectionCard>
-          <SectionCard title="Money" icon={IndianRupee}>
+          </Panel>
+          <Panel title="Money" icon={IndianRupee}>
             <dl className="space-y-2 text-sm">
               {[
                 { label: "Received so far", value: inr(data.received ?? 0) },
@@ -185,11 +186,11 @@ export default function PitchDetail() {
                 </div>
               ))}
             </dl>
-          </SectionCard>
+          </Panel>
           {data.description && (
-            <SectionCard title="Notes" icon={StickyNote}>
+            <Panel title="Notes" icon={StickyNote}>
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{data.description}</p>
-            </SectionCard>
+            </Panel>
           )}
         </>}
       />

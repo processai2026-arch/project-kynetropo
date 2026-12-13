@@ -11,8 +11,8 @@ import { toast } from "sonner";
 import { salesAccessApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import type { SalesAccessUser } from "@/types/sales";
 
 const STAFF_ROLES = ["sales", "owner", "accountant", "hr", "store_keeper"] as const;
@@ -250,7 +250,7 @@ export default function SalesAccessControl() {
               {/* An admin with no staff_role is treated as an owner for
                   backwards compatibility — surface that, it is easy to miss. */}
               {u.staff_role === null && (
-                <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+                <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-warning-surface phone-skin:bg-amber-50 p-2 text-xs text-warning-foreground phone-skin:text-amber-800">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   No role set, so this account is treated as an owner and holds every sales
                   permission. Set a role below to restrict it.
@@ -498,7 +498,7 @@ export default function SalesAccessControl() {
                       <Label htmlFor={`perm-${p}`} className="cursor-pointer text-sm font-normal leading-snug">
                         <span className="font-mono text-xs">{p}</span>
                         {adminOnly.includes(p) && (
-                          <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                          <span className="ml-2 rounded bg-warning-surface phone-skin:bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-warning-foreground phone-skin:text-amber-700">
                             admin
                           </span>
                         )}

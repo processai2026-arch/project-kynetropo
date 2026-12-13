@@ -48,11 +48,11 @@ interface OutcomeSpec {
   nextPurpose: string;
 }
 
-const GREEN = "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300";
-const RED = "border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300";
-const AMBER = "border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-300";
+const GREEN = "border-success-border phone-skin:border-emerald-500 bg-success-foreground/10 phone-skin:bg-emerald-500/10 text-success-foreground phone-skin:text-emerald-800 dark:phone-skin:text-emerald-300";
+const RED = "border-danger-border phone-skin:border-rose-500 bg-danger-foreground/10 phone-skin:bg-rose-500/10 text-danger-foreground phone-skin:text-rose-800 dark:phone-skin:text-rose-300";
+const AMBER = "border-warning-border phone-skin:border-amber-500 bg-warning-foreground/10 phone-skin:bg-amber-500/10 text-warning-foreground phone-skin:text-amber-900 dark:phone-skin:text-amber-300";
 const BLUE = "border-primary bg-primary/10 text-primary";
-const VIOLET = "border-violet-500 bg-violet-500/10 text-violet-800 dark:text-violet-300";
+const VIOLET = "border-accent-violet-border phone-skin:border-violet-500 bg-accent-violet-foreground/10 phone-skin:bg-violet-500/10 text-accent-violet-foreground phone-skin:text-violet-800 dark:phone-skin:text-violet-300";
 
 const NOT_PICKED_UP: OutcomeSpec = {
   value: "not_picked_up", label: "Not picked up", hint: "Try again later", icon: PhoneMissed, tone: AMBER,
@@ -351,10 +351,10 @@ export function OutcomeBadge({ value, className }: { value?: string | null; clas
   const spec = ALL_OUTCOMES.find((o) => o.value === value);
   if (!spec) return null;
   const tone =
-    spec.tone === GREEN ? "bg-emerald-100 text-emerald-800"
-      : spec.tone === RED ? "bg-rose-100 text-rose-800"
-        : spec.tone === AMBER ? "bg-amber-100 text-amber-900"
-          : spec.tone === VIOLET ? "bg-violet-100 text-violet-800"
+    spec.tone === GREEN ? "bg-success-surface phone-skin:bg-emerald-100 text-success-foreground phone-skin:text-emerald-800"
+      : spec.tone === RED ? "bg-danger-surface phone-skin:bg-rose-100 text-danger-foreground phone-skin:text-rose-800"
+        : spec.tone === AMBER ? "bg-warning-surface phone-skin:bg-amber-100 text-warning-foreground phone-skin:text-amber-900"
+          : spec.tone === VIOLET ? "bg-accent-violet-surface phone-skin:bg-violet-100 text-accent-violet-foreground phone-skin:text-violet-800"
             : "bg-muted text-muted-foreground";
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${tone} ${className ?? ""}`}>

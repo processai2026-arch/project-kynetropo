@@ -9,8 +9,12 @@ export type CompanyProfile = {
   bankName: string; bankAccount: string; bankIfsc: string; bankBranch: string;
 };
 
+export const defaultBrandColor = () =>
+  typeof document === "undefined" ? "" :
+    getComputedStyle(document.documentElement).getPropertyValue("--color-sky").trim();
+
 const FALLBACK: CompanyProfile = {
-  name: "Your Company", subtitle: "", logo: "", primaryColor: "#2ea0da", gstin: "", email: "", phone: "", address: "",
+  name: "Your Company", subtitle: "", logo: "", get primaryColor() { return defaultBrandColor(); }, gstin: "", email: "", phone: "", address: "",
   bankName: "", bankAccount: "", bankIfsc: "", bankBranch: "",
 };
 
@@ -27,7 +31,7 @@ export async function loadCompanyProfile(): Promise<CompanyProfile> {
       name: d.company_name || "Your Company",
       subtitle: d.company_subtitle || "",
       logo: d.company_logo || "",
-      primaryColor: d.company_primary_color || "#2ea0da",
+      primaryColor: d.company_primary_color || defaultBrandColor(),
       gstin: d.gstin || "",
       email: d.company_email || "",
       phone: d.company_phone || "",

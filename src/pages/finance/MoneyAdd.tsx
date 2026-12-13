@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Briefcase, Gift, Plus } from "lucide-react";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { ActionBar, Loading, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { useMoney } from "./components/MoneyBits";
 import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +13,8 @@ import { opsFinanceApi, opsProjectsApi } from "@/lib/api/ops";
 import { errorMessage } from "@/lib/api/errors";
 import { todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { OpsExpense, OpsOtherIncome, OpsPayment, OpsProject } from "@/types/ops";
-import { useConfirm } from "@/components/ConfirmDialog";
+import type { OpsPayment, OpsProject } from "@/types/ops";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { categoryLabel } from "./components/ExpenseBits";
 import { categoryColour, categoryIcon } from "./components/MoneyLook";
 
@@ -59,16 +60,11 @@ export default function MoneyAdd() {
   const amountRef = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
   // What is already recorded (from the CRM, Finance or here), to catch the same money entered twice.
-  const [payments, setPayments] = useState<OpsPayment[]>([]);
-  const [expenses, setExpenses] = useState<OpsExpense[]>([]);
-  const [otherIncome, setOtherIncome] = useState<OpsOtherIncome[]>([]);
+  const { payments, expenses, other: otherIncome } = useMoney();
 
   useEffect(() => {
     opsFinanceApi.expenseCategories().then((r) => setCategories(r.data ?? [])).catch(() => undefined);
     opsProjectsApi.list().then((r) => setProjects(r.data ?? [])).catch(() => undefined);
-    opsFinanceApi.payments().then((r) => setPayments(r.data ?? [])).catch(() => undefined);
-    opsFinanceApi.expenses().then((r) => setExpenses(r.data ?? [])).catch(() => undefined);
-    opsFinanceApi.otherIncome().then((r) => setOtherIncome(r.data ?? [])).catch(() => undefined);
   }, []);
 
   // On a computer, wait for the role: a sales user goes to the /sales copy.
@@ -163,7 +159,7 @@ export default function MoneyAdd() {
             const on = category.toLowerCase() === c.toLowerCase();
             return (
               <button key={c} type="button" onClick={() => pick(c)} aria-pressed={on} className="flex flex-col items-center gap-1.5 text-center">
-                <span className={cn("flex h-14 w-14 items-center justify-center rounded-full transition-colors", on ? cn(categoryColour(c).bg, "text-white ring-4 ring-primary/25") : "bg-muted text-foreground")}>
+                <span className={cn("flex h-14 w-14 items-center justify-center rounded-full transition-colors", on ? "text-white ring-4 ring-primary/25" : "bg-muted text-foreground")} style={on ? { backgroundColor: categoryColour(c) } : undefined}>
                   <Icon className="h-6 w-6" />
                 </span>
                 <span className={cn("line-clamp-2 text-xs leading-tight", on ? "font-semibold text-foreground" : "text-muted-foreground")}>{categoryLabel(c)}</span>

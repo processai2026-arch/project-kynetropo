@@ -79,7 +79,7 @@ html[data-ui="enterprise"] :is([class~="from-indigo-50"], [class~="from-indigo-5
 html[data-ui="enterprise"] [class*="shadow-indigo-"] { --tw-shadow-color: rgb(15 23 42 / 0.18); }
 
 /* Figure tiles: white, bordered. */
-html[data-ui="enterprise"]:not(.dark) [data-stat-card] { background: hsl(var(--card)); border-color: hsl(var(--border)); padding: 0.95rem 1.05rem; }
+html[data-ui="enterprise"]:not(.dark) [data-stat-card] { background: hsl(var(--card)); border-color: hsl(var(--border)); }
 
 /* ── The shell ────────────────────────────────────────────────────────────── */
 
@@ -128,6 +128,9 @@ html[data-ui="enterprise"] .record-list [data-list-card] {
   border-radius: 0.3rem;
   box-shadow: none;
 }
+html[data-ui="enterprise"] .record-list [data-list-heading] {
+  background: hsl(var(--muted) / 0.6);
+}
 html[data-ui="enterprise"] .record-list [data-list-card] > [data-list-filters] {
   min-height: 0;
   padding: 0.55rem 0.7rem;
@@ -143,25 +146,57 @@ html[data-ui="enterprise"] .record-list [data-list-filters] button[role="combobo
 html[data-ui="enterprise"] .record-list [data-list-filters] :is(input, button[role="combobox"]) { background: hsl(var(--card)); }
 
 html[data-ui="enterprise"] .record-list table { font-size: 0.875rem; }
-html[data-ui="enterprise"] .record-list thead th,
+html[data-ui="enterprise"] :is(.record-list, .record-detail [data-panel], [data-enterprise-table]) thead th,
 html[data-ui="enterprise"] .record-list thead th > button:not([role="checkbox"]) {
   padding: 0.5rem 0.75rem;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-html[data-ui="enterprise"] .record-list thead th { background: hsl(var(--muted)); border-bottom: 1px solid hsl(var(--border)); }
-html[data-ui="enterprise"] .record-list tbody td {
+html[data-ui="enterprise"] :is(.record-list, .record-detail [data-panel], [data-enterprise-table]) thead th { background: hsl(var(--muted)); border-bottom: 1px solid hsl(var(--border)); }
+html[data-ui="enterprise"] :is(.record-list, .record-detail [data-panel], [data-enterprise-table]) tbody td {
   height: 2.65rem;
   padding: 0.35rem 0.75rem;
 }
-html[data-ui="enterprise"] .record-list tbody tr:nth-child(even) { background: hsl(210 20% 98.6%); }
+html[data-ui="enterprise"] .record-list tbody tr:nth-child(even) { background: color-mix(in srgb, hsl(var(--muted)) 45%, hsl(var(--card))); }
 html[data-ui="enterprise"] .record-list tbody tr:hover { background: hsl(var(--primary) / 0.05); }
 /* The pinned actions column paints its own (opaque) background, so it carries the row's stripe and hover too. */
-html[data-ui="enterprise"] .record-list tbody tr:nth-child(even) td[data-list-actions] { background: hsl(210 20% 98.6%); }
+html[data-ui="enterprise"] .record-list tbody tr:nth-child(even) td[data-list-actions] { background: color-mix(in srgb, hsl(var(--muted)) 45%, hsl(var(--card))); }
 html[data-ui="enterprise"] .record-list tbody tr:hover td[data-list-actions] {
   background: color-mix(in srgb, hsl(var(--primary)) 5%, hsl(var(--card)));
 }
+
+/* Keep the table's minimum width inside the card on smaller screens. */
+html[data-ui="enterprise"] [data-list-scroll] { min-width: 0; overflow-x: auto; }
+html[data-ui="enterprise"] .record-list [data-list-table] { min-width: 51rem; }
+html[data-ui="enterprise"] .record-list [data-list-table] :is(th, td) { padding-inline: 0.42rem; }
+html[data-ui="enterprise"] .record-list [data-list-table] th:has(> button) { padding: 0; }
+html[data-ui="enterprise"] .record-list [data-list-table] thead th > button:not([role="checkbox"]) { padding-inline: 0.42rem; }
+html[data-ui="enterprise"] .record-list [data-list-table] [data-list-fill] { width: 100%; }
+
+/* Long text can shrink with its column while short values keep their natural width. */
+html[data-ui="enterprise"] [data-list-table] [data-list-cell] > p { flex: 1 1 auto; }
+html[data-ui="enterprise"] [data-list-table] [data-list-cell] strong { max-width: none; }
+html[data-ui="enterprise"] [data-list-table] [data-list-text] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+html[data-ui="enterprise"] .record-list [data-list-table] [data-list-actions] {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  width: 4rem;
+}
+html[data-ui="enterprise"] .record-list [data-list-table] tbody tr:nth-child(odd):not(:hover) td[data-list-actions] {
+  background: hsl(var(--card));
+}
+
 html[data-ui="enterprise"] .record-list table[data-list-compact] tbody td { height: 2.3rem; padding-block: 0.25rem; }
 
 /* No initials discs: the name is the identity. */
@@ -220,8 +255,8 @@ html[data-ui="enterprise"] .record-detail [data-profile-waves] {
   width: 60%;
   stroke: hsl(var(--primary) / 0.17);
   stroke-width: 1.35;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 28%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, currentColor 28%);
+  mask-image: linear-gradient(to right, transparent 0%, currentColor 28%);
 }
 @media (min-width: 768px) {
   html[data-ui="enterprise"] .record-detail { margin-right: -1.5rem; padding-right: 1.5rem; }
@@ -267,7 +302,7 @@ html[data-ui="enterprise"] [data-stat-label] { font-size: 0.72rem; font-weight: 
    its label); here they are the same white tiles as everywhere else. */
 html[data-ui="enterprise"] .record-detail [data-detail-stats] > div {
   display: block;
-  padding: 0.95rem 1.05rem;
+  padding: 1rem;
   border: 1px solid hsl(var(--border));
   border-radius: 0.3rem;
 }
@@ -287,7 +322,6 @@ html[data-ui="enterprise"] [data-panel-icon] {
   background: transparent;
   color: hsl(var(--muted-foreground));
 }
-html[data-ui="enterprise"] :is(.record-detail, .record-list) [data-panel-head] h2 { font-size: 0.9rem; font-weight: 600; }
 html[data-ui="enterprise"] .record-detail [data-field] dt { color: hsl(var(--muted-foreground)); }
 
 /* ── Side panels and dialogs ──────────────────────────────────────────────── */
@@ -341,4 +375,48 @@ html[data-ui="enterprise"] [role="tablist"].bg-muted:not([data-segmented]) > [ro
   border-bottom-color: hsl(var(--primary));
   color: hsl(var(--primary));
   font-weight: 600;
+}
+
+
+/* Shared desktop frames and typography. */
+html[data-ui="enterprise"] [data-panel-head] { padding: 0.75rem 1rem; }
+html[data-ui="enterprise"] [data-panel-body]:not([data-panel-flush]) { padding: 1rem; }
+html[data-ui="enterprise"] :is([data-panel-head], [data-list-heading], [data-form-section-heading]) h2 {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+html[data-ui="enterprise"] [data-form-section] { padding: 1rem; }
+html[data-ui="enterprise"] [data-stat-card] { padding: 1rem; }
+
+/* The same three dots are used at every loading size. */
+.ui-loader { display: none; }
+html[data-ui="enterprise"] .ui-loader {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  color: hsl(var(--primary));
+}
+html[data-ui="enterprise"] :is(button, [role="button"]) .ui-loader { color: currentColor; }
+.ui-loader > i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.ui-loader > i:nth-child(1) { transform: translate(177%, 27%); }
+.ui-loader > i:nth-child(2) { transform: translate(327%, 318%); }
+.ui-loader > i:nth-child(3) { transform: translate(27%, 318%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-loader-moving > i { animation: loader-triangle 1.8s ease-in-out infinite; opacity: 1; }
+  .ui-loader-moving > i:nth-child(2) { animation-delay: -1.2s; }
+  .ui-loader-moving > i:nth-child(3) { animation-delay: -0.6s; }
+}
+@keyframes loader-triangle {
+  0%, 12%, 100% { transform: translate(177%, 27%); }
+  33%, 45% { transform: translate(327%, 318%); }
+  66%, 78% { transform: translate(27%, 318%); }
 }

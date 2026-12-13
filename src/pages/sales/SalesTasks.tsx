@@ -11,17 +11,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { salesTasksApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { TaskDialog } from "@/components/sales/TaskDialog";
 import { CommentButton, CommentThread } from "@/components/sales/CommentThread";
 import { formatDate, formatDateTime, formatTime, humanise } from "@/components/sales/SalesBits";
 import type { SalesTask, SalesTaskDetail, TaskBucket, TaskCounts } from "@/types/sales";
 import { cn } from "@/lib/utils";
 import { usePaged } from "@/hooks/usePaged";
-import { PaginationBar } from "@/components/PaginationBar";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { Avatar, Chips, Empty, HeroAvatar, HeroBar, List, Loading, Pill as PhonePill, Row, shortDate, usePhoneApp } from "@/components/phone/PhoneKit";
 
 /**
@@ -50,14 +50,14 @@ const TABS: { key: TaskBucket; label: string }[] = [
 const PRIORITY_STYLES: Record<string, string> = {
   low: "bg-muted text-muted-foreground",
   normal: "bg-secondary text-secondary-foreground",
-  high: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400",
+  high: "bg-warning-surface phone-skin:bg-amber-100 text-warning-foreground phone-skin:text-amber-800 dark:phone-skin:bg-amber-500/15 dark:phone-skin:text-amber-400",
   critical: "bg-destructive/10 text-destructive",
 };
 
 const STATUS_STYLES: Record<string, string> = {
   open: "bg-secondary text-secondary-foreground",
   in_progress: "bg-primary/10 text-primary",
-  completed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-400",
+  completed: "bg-success-surface phone-skin:bg-emerald-100 text-success-foreground phone-skin:text-emerald-800 dark:phone-skin:bg-emerald-500/15 dark:phone-skin:text-emerald-400",
   cancelled: "bg-muted text-muted-foreground line-through",
 };
 
@@ -306,8 +306,8 @@ export default function SalesTasks() {
                 </div>
 
                 {open.status === "completed" && (
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
-                    <p className="font-medium text-emerald-700 dark:text-emerald-400">
+                  <div className="rounded-xl border border-success-border/30 phone-skin:border-emerald-500/30 bg-success-foreground/5 phone-skin:bg-emerald-500/5 p-3 text-sm">
+                    <p className="font-medium text-success-foreground phone-skin:text-emerald-700 dark:phone-skin:text-emerald-400">
                       Completed {formatDateTime(open.completed_at)}
                     </p>
                     {open.completion_notes && (
@@ -340,7 +340,7 @@ export default function SalesTasks() {
                     </ul>
                     {openHistory.totalPages > 1 && (
                       <PaginationBar page={openHistory.page} totalPages={openHistory.totalPages} total={openHistory.total}
-                        onPage={openHistory.setPage} itemLabel="entries" />
+                        onPage={openHistory.setPage} itemLabel="entry" itemLabelPlural="entries" />
                     )}
                   </div>
                 )}

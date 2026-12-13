@@ -24,7 +24,6 @@ class AdminOpsFinanceController
 {
     /** The categories offered before any are added. Any other name can be added from the form. */
     private const EXPENSE_CATEGORIES = ['hosting','tools','travel','marketing','salary','pitch','other'];
-
     /** The AMC money a project's AMC brings: its price a year, what is due now, what was collected. */
     private const AMC_BY_PROJECT = "SELECT a.project_id,
                                            SUM(a.amount) AS amc_per_year,
@@ -119,16 +118,12 @@ class AdminOpsFinanceController
         $projectId = $request->query('project_id') ? (int)$request->query('project_id') : null;
         $month     = $request->query('month');
 
-        $sql    = "SELECT p.*, c.name AS client_name, c.client_code, pr.name AS project_name, pr.project_code
-                   FROM ops_payments p
-                   LEFT JOIN ops_clients  c  ON c.id  = p.client_id  AND c.tenant_id  = p.tenant_id
-                   LEFT JOIN ops_projects pr ON pr.id = p.project_id AND pr.tenant_id = p.tenant_id
-                   WHERE p.tenant_id = ?";
+        $sql    = OpsPayment::SELECT_WITH_NAMES . ' WHERE p.tenant_id = ?';
         $params = [$tenantId];
         if ($projectId) { $sql .= ' AND p.project_id = ?';                   $params[] = $projectId; }
         if ($month)     { $sql .= " AND DATE_FORMAT(p.payment_date,'%Y-%m') = ?"; $params[] = $month; }
         $sql .= ' ORDER BY p.payment_date DESC, p.id DESC';
-        Response::success(array_map([self::class, 'paymentRow'], Database::fetchAll($sql, $params)));
+        Response::success(array_map([OpsPayment::class, 'format'], Database::fetchAll($sql, $params)));
     }
 
     /** GET /admin/ops/finance/payments/{id} — the payment, its client and project, and its AMC if it paid one. */
@@ -146,7 +141,7 @@ class AdminOpsFinanceController
             [(int)$request->param('id'), $tenantId]
         ) ?? Response::error('Payment not found', 404);
 
-        $data = self::paymentRow($row);
+        $data = OpsPayment::format($row);
         foreach (['client_company','client_phone','project_payment_status'] as $k) $data[$k] = $row[$k] ?? null;
         foreach (['project_quoted','project_received','project_balance'] as $k) $data[$k] = $row[$k] !== null ? (float)$row[$k] : null;
         $data['amc'] = null;
@@ -161,65 +156,13 @@ class AdminOpsFinanceController
         Response::success($data);
     }
 
-    private static function paymentRow(array $r): array
-    {
-        $r['id']         = (int)$r['id'];
-        $r['client_id']  = (int)$r['client_id'];
-        $r['project_id'] = (int)$r['project_id'];
-        $r['amount']     = (float)$r['amount'];
-        $r['amc_id']     = !empty($r['amc_id']) ? (int)$r['amc_id'] : null;
-        unset($r['amc_prev']);
-        return $r;
-    }
-
     public function addPayment(Request $request): void
     {
-        $body      = $request->body();
-        $tenantId  = Database::tenantId();
-        $clientId  = (int)($body['client_id']  ?? 0);
-        $projectId = (int)($body['project_id'] ?? 0);
-        $amount    = (float)($body['amount']   ?? 0);
-
-        if (!$clientId)  Response::error('Client is required', 422);
-        if (!$projectId) Response::error('Project is required', 422);
-        if ($amount <= 0) Response::error('Amount must be positive', 422);
-
-        $project = Database::fetch(
-            'SELECT * FROM ops_projects WHERE id = ? AND tenant_id = ? LIMIT 1',
-            [$projectId, $tenantId]
-        );
-        if (!$project) Response::error('Project not found', 404);
-
-        $payDate = $body['payment_date'] ?? date('Y-m-d');
-
-        $id = Database::insert('ops_payments', [
-            'tenant_id'    => $tenantId,
-            'client_id'    => $clientId,
-            'project_id'   => $projectId,
-            'amount'       => $amount,
-            'type'         => in_array($body['type'] ?? '', ['advance','mid','final','amc','other']) ? $body['type'] : 'advance',
-            'mode'         => in_array($body['mode'] ?? '', ['cash','bank_transfer','upi','cheque','other']) ? $body['mode'] : 'bank_transfer',
-            'reference'    => trim((string)($body['reference']   ?? '')) ?: null,
-            'recorded_by'  => trim((string)($body['recorded_by'] ?? '')) ?: (string)($request->user['name'] ?? ''),
-            'payment_date' => $payDate,
-            'notes'        => trim((string)($body['notes'] ?? '')),
-        ]);
-
-        // Update project: received + balance + payment_status (AMC money stays out of it)
-        $type = in_array($body['type'] ?? '', ['advance','mid','final','amc','other']) ? $body['type'] : 'advance';
-        self::adjustProject($project, $tenantId, self::projectShare($type, $amount));
-
-        // Log to activity (client timeline)
-        Database::insert('ops_activity_log', [
-            'tenant_id'   => $tenantId,
-            'entity_type' => 'client',
-            'entity_id'   => $clientId,
-            'action'      => 'payment_received',
-            'description' => "Payment received ₹" . number_format($amount) . " on " . date('d M Y', strtotime($payDate)),
-            'done_by'     => $body['recorded_by'] ?? '',
-        ]);
-
-        $row = Database::fetch('SELECT * FROM ops_payments WHERE id = ? LIMIT 1', [$id]);
+        try {
+            $row = OpsPayment::create(Database::tenantId(), $request->body(), (string)($request->user['name'] ?? ''));
+        } catch (AppException $e) {
+            Response::error($e->getMessage(), $e->getCode());
+        }
         Response::success($row, 'Payment recorded', 201);
     }
 
@@ -406,7 +349,7 @@ class AdminOpsFinanceController
             [$id, $tenantId]
         ) ?? Response::error('Project not found', 404);
 
-        $payments = array_map([self::class, 'paymentRow'], Database::fetchAll(
+        $payments = array_map([OpsPayment::class, 'format'], Database::fetchAll(
             'SELECT * FROM ops_payments WHERE tenant_id = ? AND project_id = ? ORDER BY payment_date DESC, id DESC',
             [$tenantId, $id]
         ));
@@ -471,70 +414,21 @@ class AdminOpsFinanceController
 
     public function updatePayment(Request $request): void
     {
-        $id       = (int) $request->param('id');
-        $tenantId = Database::tenantId();
-        $body     = $request->body();
-
-        $pay = Database::fetch('SELECT * FROM ops_payments WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-        if (!$pay) Response::error('Payment not found', 404);
-
-        $oldAmount = (float)$pay['amount'];
-        $newAmount = isset($body['amount']) ? (float)$body['amount'] : $oldAmount;
-        if ($newAmount <= 0) Response::error('Amount must be positive', 422);
-
-        $updates = [];
-        if (isset($body['amount']))       $updates['amount']       = $newAmount;
-        if (isset($body['type']))         $updates['type']         = in_array($body['type'], ['advance','mid','final','amc','other']) ? $body['type'] : $pay['type'];
-        if (isset($body['mode']))         $updates['mode']         = in_array($body['mode'], ['cash','bank_transfer','upi','cheque','other']) ? $body['mode'] : $pay['mode'];
-        if (isset($body['reference']))    $updates['reference']    = trim((string)$body['reference']) ?: null;
-        if (isset($body['payment_date'])) $updates['payment_date'] = $body['payment_date'];
-        if (isset($body['notes']))        $updates['notes']        = trim((string)$body['notes']);
-
-        if (!empty($updates)) {
-            Database::update('ops_payments', $updates, ['id' => $id, 'tenant_id' => $tenantId]);
+        try {
+            $row = OpsPayment::update(Database::tenantId(), (int)$request->param('id'), $request->body(), (string)($request->user['name'] ?? ''));
+        } catch (AppException $e) {
+            Response::error($e->getMessage(), $e->getCode());
         }
-
-        // Adjust the project by what this payment now counts toward it: a changed
-        // amount, or a type changed to or from AMC (which never counts).
-        $oldType = (string)$pay['type'];
-        $newType = (string)($updates['type'] ?? $oldType);
-        $delta   = self::projectShare($newType, $newAmount) - self::projectShare($oldType, $oldAmount);
-        if ($delta != 0.0) {
-            $project = Database::fetch('SELECT * FROM ops_projects WHERE id = ? AND tenant_id = ? LIMIT 1', [(int)$pay['project_id'], $tenantId]);
-            if ($project) self::adjustProject($project, $tenantId, $delta);
-        }
-
-        $row = Database::fetch('SELECT * FROM ops_payments WHERE id = ? LIMIT 1', [$id]);
         Response::success($row);
     }
 
     public function deletePayment(Request $request): void
     {
-        $id       = (int) $request->param('id');
-        $tenantId = Database::tenantId();
-
-        $pay = Database::fetch('SELECT * FROM ops_payments WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-        if (!$pay) Response::error('Payment not found', 404);
-
-        // Reverse what this payment counted toward the project (nothing for AMC)
-        $project = Database::fetch('SELECT * FROM ops_projects WHERE id = ? AND tenant_id = ? LIMIT 1', [(int)$pay['project_id'], $tenantId]);
-        if ($project) self::adjustProject($project, $tenantId, -self::projectShare((string)$pay['type'], (float)$pay['amount']));
-
-        // If it was an AMC's latest collection, the AMC goes back to how it was before
-        if ((string)($pay['type'] ?? '') === 'amc') AdminOpsAmcController::paymentRemoved($tenantId, $id, (string)($request->user['name'] ?? ''));
-
-        Database::query('DELETE FROM ops_payments WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
-
-        // Log deletion to client activity timeline
-        Database::insert('ops_activity_log', [
-            'tenant_id'   => $tenantId,
-            'entity_type' => 'client',
-            'entity_id'   => (int)$pay['client_id'],
-            'action'      => 'payment_deleted',
-            'description' => "Payment of ₹" . number_format((float)$pay['amount']) . " deleted (was recorded on " . $pay['payment_date'] . ")",
-            'done_by'     => '',
-        ]);
-
+        try {
+            OpsPayment::delete(Database::tenantId(), (int)$request->param('id'), (string)($request->user['name'] ?? ''));
+        } catch (AppException $e) {
+            Response::error($e->getMessage(), $e->getCode());
+        }
         Response::success(['deleted' => true]);
     }
 
@@ -620,29 +514,5 @@ class AdminOpsFinanceController
             'added_by'   => $r['added_by'],
             'created_at' => $r['created_at'],
         ];
-    }
-
-    /**
-     * How much of a payment counts toward its project's received amount. AMC
-     * is a separate yearly charge, not part of the project price, so an AMC
-     * payment counts for nothing there; it is still a payment in Finance.
-     */
-    public static function projectShare(string $type, float $amount): float
-    {
-        return $type === 'amc' ? 0.0 : $amount;
-    }
-
-    /** Add $delta to a project's received amount and recompute its balance and payment status. */
-    private static function adjustProject(array $project, int $tenantId, float $delta): void
-    {
-        if ($delta == 0.0) return;
-        $newReceived = max(0, (float)$project['received'] + $delta);
-        $newBalance  = (float)$project['quoted'] - $newReceived;
-        $newStatus   = $newBalance <= 0 ? 'paid' : ($newReceived > 0 ? 'partial' : 'pending');
-        Database::update('ops_projects', [
-            'received'       => $newReceived,
-            'balance'        => max(0, $newBalance),
-            'payment_status' => $newStatus,
-        ], ['id' => $project['id'], 'tenant_id' => $tenantId]);
     }
 }

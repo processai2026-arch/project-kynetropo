@@ -5,18 +5,18 @@ import {
   Mail, Megaphone, Pencil, Phone, Plus, Trash2, UserRound, Users, Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader } from "@/components/RecordProfileHeader";
-import { DetailStats, DetailWorkspace } from "@/components/DetailStats";
-import { DetailTabs } from "@/components/DetailTabs";
-import { DetailTimeline } from "@/components/DetailTimeline";
-import { StatCard } from "@/components/StatCard";
-import { SectionCard } from "@/components/SectionCard";
-import { InlineField } from "@/components/InlineField";
-import { RowActionsMenu } from "@/components/RowActionsMenu";
-import { ActionDialog } from "@/components/ActionDialog";
-import { WorkflowProgress } from "@/components/WorkflowProgress";
-import { Field } from "@/components/Field";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader } from "@/components/shared/RecordProfileHeader";
+import { DetailStats, DetailWorkspace } from "@/components/shared/DetailStats";
+import { DetailTabs } from "@/components/shared/DetailTabs";
+import { DetailTimeline } from "@/components/shared/DetailTimeline";
+import { StatCard } from "@/components/shared/StatCard";
+import { Panel } from "@/components/shared/Panel";
+import { InlineField } from "@/components/shared/InlineField";
+import { RowActionsMenu } from "@/components/shared/RowActionsMenu";
+import { ActionDialog } from "@/components/shared/ActionDialog";
+import { WorkflowProgress } from "@/components/shared/WorkflowProgress";
+import { Field } from "@/components/shared/Field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -155,8 +155,8 @@ export default function ClientDetail() {
           ]} />
 
           {tab === "projects" && c && (
-            <SectionCard icon={FolderKanban} title="Projects" bodyPadding=""
-              headerAction={<Button size="sm" onClick={() => navigate(`/projects/new?client=${c.id}`)}><Plus className="h-4 w-4" /> New project</Button>}>
+            <Panel icon={FolderKanban} title="Projects" flush
+              actions={<Button size="sm" onClick={() => navigate(`/projects/new?client=${c.id}`)}><Plus className="h-4 w-4" /> New project</Button>}>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr>
@@ -173,18 +173,18 @@ export default function ClientDetail() {
                         <td><HealthBadge value={p.health} /></td>
                         <td><PriorityBadge value={p.priority} /></td>
                         <td className="text-right tabular-nums">{rupees(p.quoted)}</td>
-                        <td className={cn("text-right tabular-nums", Number(p.balance) > 0 ? "text-red-600" : "text-emerald-700")}>{rupees(p.balance)}</td>
+                        <td className={cn("text-right tabular-nums", Number(p.balance) > 0 ? "text-danger-foreground" : "text-success-foreground")}>{rupees(p.balance)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "payments" && (
-            <SectionCard icon={Wallet} title="Payments" subtitle="Recorded here, on a project or on Finance — the same records" bodyPadding=""
-              headerAction={<Button size="sm" onClick={() => openPayment(null)}><Plus className="h-4 w-4" /> Record payment</Button>}>
+            <Panel icon={Wallet} title="Payments" subtitle="Recorded here, on a project or on Finance — the same records" flush
+              actions={<Button size="sm" onClick={() => openPayment(null)}><Plus className="h-4 w-4" /> Record payment</Button>}>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr>
@@ -202,7 +202,7 @@ export default function ClientDetail() {
                           <td>{label(PAYMENT_TYPES, pay.type)}</td>
                           <td>{label(PAYMENT_MODES, pay.mode)}</td>
                           <td className="text-muted-foreground">{pay.reference || "—"}</td>
-                          <td className="text-right font-medium tabular-nums text-emerald-700">{rupees(pay.amount)}</td>
+                          <td className="text-right font-medium tabular-nums text-success-foreground">{rupees(pay.amount)}</td>
                           <td className="w-10">
                             <RowActionsMenu ariaLabel={`Actions for payment of ${rupees(pay.amount)}`}>
                               <DropdownMenuItem onSelect={() => openPayment(pay)}><Pencil className="h-4 w-4" /> Edit payment</DropdownMenuItem>
@@ -215,24 +215,24 @@ export default function ClientDetail() {
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "meetings" && (
-            <SectionCard icon={CalendarDays} title="Meetings" headerAction={<Button variant="outline" size="sm" onClick={() => navigate("/meetings")}>Schedule</Button>}>
+            <Panel icon={CalendarDays} title="Meetings" actions={<Button variant="outline" size="sm" onClick={() => navigate("/meetings")}>Schedule</Button>}>
               <DetailTimeline empty="No meetings yet" items={meetings.map((m) => ({
                 label: humanise(m.type),
                 at: m.date,
                 tone: "done" as const,
                 description: [m.agenda && `Agenda: ${m.agenda}`, m.outcome && `Outcome: ${m.outcome}`, m.next_action && `Next: ${m.next_action}`, m.next_followup && `Follow-up: ${m.next_followup}`].filter(Boolean).join("\n") || undefined,
               }))} />
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "followups" && showFollowups && c?.sales_lead && (
-            <SectionCard icon={CalendarClock} title="Follow-ups"
+            <Panel icon={CalendarClock} title="Follow-ups"
               subtitle={`Against lead ${c.sales_lead.lead_code || c.sales_lead.company || c.sales_lead.name}, which this client was converted from`}
-              headerAction={can("sales.followups.create") && <Button size="sm" onClick={() => setFollowupOpen(true)}><Plus className="h-4 w-4" /> Add</Button>}>
+              actions={can("sales.followups.create") && <Button size="sm" onClick={() => setFollowupOpen(true)}><Plus className="h-4 w-4" /> Add</Button>}>
               <DetailTimeline empty="No follow-ups yet" items={followups.map((f) => {
                 const overdue = f.status === "pending" && f.due_date < todayIso();
                 return {
@@ -244,11 +244,11 @@ export default function ClientDetail() {
                 };
               })} />
               <Link to="/sales/followups" className="mt-3 block text-xs text-primary hover:underline">Open the follow-up queue →</Link>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "bugs" && (
-            <SectionCard icon={Bug} title="Open bugs" bodyPadding="">
+            <Panel icon={Bug} title="Open bugs" flush>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr><th className="text-left">Priority</th><th className="text-left">Bug</th><th className="text-left">Status</th></tr></thead>
@@ -264,11 +264,11 @@ export default function ClientDetail() {
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "checklist" && c && (
-            <SectionCard icon={CheckSquare} title="Document checklist" subtitle={`${doneItems} of ${checklist.length} done`}>
+            <Panel icon={CheckSquare} title="Document checklist" subtitle={`${doneItems} of ${checklist.length} done`}>
               <ul className="divide-y">
                 {checklist.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 py-2.5">
@@ -285,23 +285,23 @@ export default function ClientDetail() {
                   </li>
                 ))}
               </ul>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "timeline" && (
-            <SectionCard icon={History} title="Timeline">
+            <Panel icon={History} title="Timeline">
               <DetailTimeline empty="No activity yet" items={timeline.map((e) => ({
                 label: e.description,
                 at: e.created_at,
                 by: e.done_by || "System",
                 tone: "done" as const,
               }))} />
-            </SectionCard>
+            </Panel>
           )}
         </>}
         side={c && <>
-          <SectionCard icon={UserRound} title="Client information"
-            headerAction={<Button variant="outline" size="sm" onClick={() => navigate(`/clients/${c.id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}>
+          <Panel icon={UserRound} title="Client information"
+            actions={<Button variant="outline" size="sm" onClick={() => navigate(`/clients/${c.id}/edit`)}><Pencil className="h-4 w-4" /> Edit</Button>}>
             <dl data-field-grid="" className="grid gap-2">
               <InlineField label="Client ID" value={c.client_code} />
               <InlineField label="Company" value={c.company || null} />
@@ -312,13 +312,13 @@ export default function ClientDetail() {
               <InlineField label="Why us" value={c.switch_reason || null} />
               <InlineField label="Notes" value={c.notes || null} />
             </dl>
-          </SectionCard>
+          </Panel>
           {c.sales_lead && (
-            <SectionCard icon={Megaphone} title="From sales">
+            <Panel icon={Megaphone} title="From sales">
               <Link to={`/sales/leads/${c.sales_lead.id}`} className="text-sm text-primary hover:underline">
                 Lead {c.sales_lead.lead_code || c.sales_lead.name}
               </Link>
-            </SectionCard>
+            </Panel>
           )}
         </>}
       />

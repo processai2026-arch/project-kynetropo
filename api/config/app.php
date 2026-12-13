@@ -12,8 +12,8 @@ define('APP_ENV', 'production'); // set to 'development' locally for error detai
 // Add to .env:  JWT_SECRET=<your_64_char_hex>
 // IMPORTANT: Rotate this key if the previous value was ever committed to git.
 $_jwtEnvPath = dirname(__DIR__, 2) . '/.env';
-$_jwtSecret  = '';
-if (file_exists($_jwtEnvPath)) {
+$_jwtSecret  = defined('KYNETROPO_QA') ? (string) getenv('QA_JWT_SECRET') : '';
+if (!defined('KYNETROPO_QA') && file_exists($_jwtEnvPath)) {
     foreach (file($_jwtEnvPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $_jwtLine) {
         if (str_starts_with(trim($_jwtLine), '#') || !str_contains($_jwtLine, '=')) continue;
         [$_jk, $_jv] = array_map('trim', explode('=', $_jwtLine, 2));
@@ -47,7 +47,7 @@ define('RATE_LIMIT_REGISTER_WINDOW', 60 * 60);   // per 1 hour
 // Flutter (mobile) ignores CORS; this only matters for browsers.
 $_corsEnvPath = dirname(__DIR__, 2) . '/.env';
 $_corsOrigin  = '';
-if (file_exists($_corsEnvPath)) {
+if (!defined('KYNETROPO_QA') && file_exists($_corsEnvPath)) {
     foreach (file($_corsEnvPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $_corsLine) {
         if (str_starts_with(trim($_corsLine), '#') || !str_contains($_corsLine, '=')) continue;
         [$_ck, $_cv] = array_map('trim', explode('=', $_corsLine, 2));

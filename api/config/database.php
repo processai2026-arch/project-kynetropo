@@ -3,9 +3,9 @@
 // Credentials are read from the server-side .env file (the project root, next to api/).
 // Never hardcode credentials here — rotate any that were previously committed to git.
 $_envPath = dirname(__DIR__, 2) . '/.env';
-$_env     = [];
+$_env     = defined('KYNETROPO_QA') ? QA_DATABASE_CONFIG : [];
 
-if (file_exists($_envPath)) {
+if (!defined('KYNETROPO_QA') && file_exists($_envPath)) {
     foreach (file($_envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $_line) {
         if (str_starts_with(trim($_line), '#') || !str_contains($_line, '=')) continue;
         [$_k, $_v] = array_map('trim', explode('=', $_line, 2));
@@ -24,18 +24,19 @@ if (file_exists($_envPath)) {
 
 // DB credentials — required; fail loudly if missing
 foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $_required) {
-    if (empty($_env[$_required])) {
+    if (empty($_env[$_required]) && !($_required === 'DB_PASS' && defined('KYNETROPO_QA'))
+        && !(defined('HEALTH_REQUEST') && HEALTH_REQUEST)) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Server misconfiguration']);
         exit;
     }
 }
 
-define('DB_HOST',    $_env['DB_HOST']);
+define('DB_HOST',    $_env['DB_HOST'] ?? '');
 define('DB_PORT',    (int)($_env['DB_PORT'] ?? 3306));
-define('DB_NAME',    $_env['DB_NAME']);
-define('DB_USER',    $_env['DB_USER']);
-define('DB_PASS',    $_env['DB_PASS']);
+define('DB_NAME',    $_env['DB_NAME'] ?? '');
+define('DB_USER',    $_env['DB_USER'] ?? '');
+define('DB_PASS',    $_env['DB_PASS'] ?? '');
 define('DB_CHARSET', $_env['DB_CHARSET'] ?? 'utf8mb4');
 
 // AI API Keys — optional; empty string if not set

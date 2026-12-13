@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BarChart3, Search } from "lucide-react";
@@ -5,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { opsReportsApi, type ReportSummary } from "@/lib/api/opsReports";
 import { cn } from "@/lib/utils";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default function OpsReports() {
   const [reports, setReports] = useState<ReportSummary[]>([]);
@@ -42,7 +43,7 @@ export default function OpsReports() {
     <RecordListPage>
       <PageHeader
         title="Reports"
-        subtitle={loading ? "Loading…" : `${total} report${total === 1 ? "" : "s"} across the pipeline, your clients and the money.`}
+        subtitle={loading ? undefined : `${total} report${total === 1 ? "" : "s"} across the pipeline, your clients and the money.`}
         action={
           <div className="relative w-full sm:w-[240px]">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -54,7 +55,7 @@ export default function OpsReports() {
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-40 animate-pulse rounded-2xl border bg-muted/40" />
+            <Skeleton key={i} className="h-40 rounded-2xl border bg-muted/40" />
           ))}
         </div>
       ) : grouped.length === 0 ? (

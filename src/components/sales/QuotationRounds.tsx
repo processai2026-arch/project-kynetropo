@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SectionCard } from "@/components/SectionCard";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { Panel } from "@/components/shared/Panel";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { Avatar, List, Pill, Row, type Tone } from "@/components/phone/PhoneKit";
 import { toast } from "sonner";
 import { salesQuotationsApi } from "@/lib/api/sales";
@@ -171,7 +171,7 @@ function NextMove({ latest, open, phone }: { latest: SalesQuotation | null; open
           onClick={() => open({ kind: "answer", answer: "rejected", q: latest })}>
           <XCircle className="mr-1.5 h-4 w-4" />Rejected
         </Button>
-        <Button className={cn(h, "bg-emerald-600 hover:bg-emerald-700")} onClick={() => open({ kind: "answer", answer: "accepted", q: latest })}>
+        <Button className={cn(h, "bg-success-foreground text-card hover:bg-success-foreground/90 phone-skin:bg-emerald-600 phone-skin:text-primary-foreground phone-skin:hover:bg-emerald-700")} onClick={() => open({ kind: "answer", answer: "accepted", q: latest })}>
           <CheckCircle2 className="mr-1.5 h-4 w-4" />Accepted
         </Button>
       </div>
@@ -214,7 +214,7 @@ function RoundBody({ q }: { q: SalesQuotation }) {
     <>
       {q.notes && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{q.notes}</p>}
       {q.status !== "sent" && (
-        <p className={cn("mt-1 whitespace-pre-wrap break-words text-sm", q.status === "rejected" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>
+        <p className={cn("mt-1 whitespace-pre-wrap break-words text-sm", q.status === "rejected" ? "text-destructive" : "text-success-foreground phone-skin:text-emerald-700 dark:phone-skin:text-emerald-400")}>
           {q.status === "rejected" ? "Rejected" : "Accepted"} {formatDate(q.answered_on)}{q.answer_note ? ` — ${q.answer_note}` : ""}
         </p>
       )}
@@ -231,7 +231,7 @@ export function QuotationCard({ leadId, rounds: initial, canEdit, onChanged }: {
   const { latest, open, remove, dialog } = useQuotationActions(leadId, rounds, (r) => { setRounds(r); onChanged?.(); });
 
   return (
-    <SectionCard icon={FileText} title="Quotation" subtitle={quotationSummary(rounds) ?? "Not sent yet"}>
+    <Panel sectionStyle icon={FileText} title="Quotation" subtitle={quotationSummary(rounds) ?? "Not sent yet"}>
       <div className="space-y-4">
         <LoopSteps rounds={rounds} />
         {canEdit && <div className="max-w-md"><NextMove latest={latest} open={open} /></div>}
@@ -259,7 +259,7 @@ export function QuotationCard({ leadId, rounds: initial, canEdit, onChanged }: {
         )}
       </div>
       {dialog}
-    </SectionCard>
+    </Panel>
   );
 }
 

@@ -1,6 +1,7 @@
+import { Loader } from "@/components/ui/loader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Check, Loader2, Plus, Send, Sparkles, Trash2, User } from "lucide-react";
+import { Bot, Check, Plus, Send, Sparkles, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +9,7 @@ import { toast } from "sonner";
 import { salesAiApi } from "@/lib/api/salesAi";
 import { SalesLayout } from "@/components/sales/SalesLayout";
 import { BarButton, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
-import { RecordListPage } from "@/components/RecordListPage";
+import { RecordListPage } from "@/components/shared/RecordListPage";
 import { cn } from "@/lib/utils";
 import type {
   SalesAiChatMessage,
@@ -198,7 +199,7 @@ export default function SalesAssistant() {
                 >
                   <span className="min-w-0 flex-1 truncate">{c.title || "Untitled"}</span>
                   {c.write_count > 0 && (
-                    <span className="rounded bg-emerald-500/15 px-1.5 text-[10px] font-medium text-emerald-600">
+                    <span className="rounded bg-success-foreground/15 phone-skin:bg-emerald-500/15 px-1.5 text-[10px] font-medium text-success-foreground phone-skin:text-emerald-600">
                       {c.write_count}
                     </span>
                   )}
@@ -265,7 +266,7 @@ export default function SalesAssistant() {
 
             {sending && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
+                <Loader decorative className="h-4 w-4" phoneClassName="h-4 w-4" /> Thinking…
               </div>
             )}
           </div>
@@ -284,7 +285,7 @@ export default function SalesAssistant() {
                 disabled={sending}
               />
               <Button type="submit" size="icon" disabled={sending || !input.trim()} className="h-11 w-11 shrink-0">
-                {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                {sending ? <Loader decorative className="h-5 w-5" phoneClassName="h-5 w-5" /> : <Send className="h-5 w-5" />}
               </Button>
             </form>
           </footer>
@@ -368,12 +369,12 @@ function ConfirmCard({
     <div className="flex items-center gap-3 rounded-xl border bg-background p-3">
       <span className="min-w-0 flex-1 truncate text-sm">{preview}</span>
       {done ? (
-        <span className="flex items-center gap-1 text-sm font-medium text-emerald-600">
+        <span className="flex items-center gap-1 text-sm font-medium text-success-foreground phone-skin:text-emerald-600">
           <Check className="h-4 w-4" /> Done
         </span>
       ) : (
         <Button size="sm" disabled={busy || !!executing} onClick={() => onConfirm(token, preview)}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm"}
+          {busy ? <Loader decorative className="h-4 w-4" phoneClassName="h-4 w-4" /> : "Confirm"}
         </Button>
       )}
     </div>

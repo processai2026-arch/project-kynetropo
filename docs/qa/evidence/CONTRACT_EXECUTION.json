@@ -1,0 +1,1178 @@
+{
+    "started_at": "2026-12-13T09:21:53+00:00",
+    "api": "http://127.0.0.1:8021/api",
+    "database": "kynetropo_qa_test",
+    "passed": 10,
+    "failed": 0,
+    "cases": [
+        {
+            "case": "Unauthenticated health and QA database identity",
+            "status": "PASS",
+            "observations": {
+                "status": "ok",
+                "db": "ok",
+                "version": "1.0.0"
+            },
+            "http": [
+                {
+                    "request": "OPTIONS /health",
+                    "expected_status": 204,
+                    "actual_status": 204
+                },
+                {
+                    "request": "GET /health",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Fresh migration and clean second run",
+            "status": "PASS",
+            "observations": [
+                {
+                    "exit_code": 0,
+                    "applied": 70,
+                    "schema_changes": true
+                },
+                {
+                    "exit_code": 0,
+                    "applied": 0,
+                    "schema_changes": false
+                }
+            ],
+            "http": []
+        },
+        {
+            "case": "Sign-in, refresh rotation and logout revocation",
+            "status": "PASS",
+            "observations": [],
+            "http": [
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 401,
+                    "actual_status": 401
+                },
+                {
+                    "request": "POST /auth/login",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /auth/refresh",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /auth/refresh",
+                    "expected_status": 401,
+                    "actual_status": 401
+                },
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /auth/logout",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 401,
+                    "actual_status": 401
+                },
+                {
+                    "request": "POST /auth/refresh",
+                    "expected_status": 401,
+                    "actual_status": 401
+                }
+            ]
+        },
+        {
+            "case": "Sales access and admin denial",
+            "status": "PASS",
+            "observations": [],
+            "http": [
+                {
+                    "request": "GET /admin/sales/mentions",
+                    "expected_status": 401,
+                    "actual_status": 401
+                },
+                {
+                    "request": "POST /auth/login",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/sales/me",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/sales/mentions",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/users",
+                    "expected_status": 403,
+                    "actual_status": 403
+                },
+                {
+                    "request": "GET /admin/ops/bugs",
+                    "expected_status": 403,
+                    "actual_status": 403
+                },
+                {
+                    "request": "POST /admin/ops/projects",
+                    "expected_status": 403,
+                    "actual_status": 403
+                },
+                {
+                    "request": "POST /auth/logout",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Read-only GET sweep",
+            "status": "PASS",
+            "observations": {
+                "routes_per_role": 51
+            },
+            "http": [
+                {
+                    "request": "POST /auth/login",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /health",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/users",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/customers/health",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/notifications",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/reports",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/settings",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /chat/history",
+                    "expected_status": 400,
+                    "actual_status": 400,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/customers",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/employees",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/dashboard-stats",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/dashboard-ai",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/clients",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/projects",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/bugs",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/meetings",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/finance/summary",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/finance/payments",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/finance/expense-categories",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/finance/expenses",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/finance/other-income",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/amc",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/pitches",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/hiring",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/employees",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/me",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/permissions",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/users",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/lockouts",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/assignable-users",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales-ai/conversations",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/dashboard",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/activity",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/notifications",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/leads",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/leads/chapters",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/leads/pitches",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/calls/meta",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/calls/leads",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/calls",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/ops/reports",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/followups",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/meetings",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/challenges",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/tasks",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/push/key",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/mentions",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/comments",
+                    "expected_status": 422,
+                    "actual_status": 422,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/search",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/enquiries",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /admin/sales/enquiries/counts",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "admin"
+                },
+                {
+                    "request": "GET /health",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /auth/me",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/users",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/customers/health",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/notifications",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/reports",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/settings",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /chat/history",
+                    "expected_status": 400,
+                    "actual_status": 400,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/customers",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/employees",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/dashboard-stats",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/dashboard-ai",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/clients",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/projects",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/bugs",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/meetings",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/finance/summary",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/finance/payments",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/finance/expense-categories",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/finance/expenses",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/finance/other-income",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/amc",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/pitches",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/hiring",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/employees",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/me",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/permissions",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/users",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/lockouts",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/assignable-users",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales-ai/conversations",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/dashboard",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/activity",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/notifications",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/leads",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/leads/chapters",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/leads/pitches",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/calls/meta",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/calls/leads",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/calls",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/ops/reports",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/followups",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/meetings",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/challenges",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/tasks",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/push/key",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/mentions",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/comments",
+                    "expected_status": 422,
+                    "actual_status": 422,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/search",
+                    "expected_status": 403,
+                    "actual_status": 403,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/enquiries",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "GET /admin/sales/enquiries/counts",
+                    "expected_status": 200,
+                    "actual_status": 200,
+                    "role": "sales"
+                },
+                {
+                    "request": "POST /auth/logout",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Tenant-scoped client and project reads and writes",
+            "status": "PASS",
+            "observations": [],
+            "http": [
+                {
+                    "request": "POST /auth/login",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/2",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "PUT /admin/ops/clients/2",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "GET /admin/ops/projects",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/2",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "PUT /admin/ops/projects/2",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "POST /admin/ops/projects",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "POST /admin/ops/finance/payments",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "GET /admin/ops/clients",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/2",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "PUT /admin/ops/clients/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "GET /admin/ops/projects",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/2",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "PUT /admin/ops/projects/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "POST /admin/ops/projects",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "POST /admin/ops/finance/payments",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "POST /auth/logout",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Client and project create, read and update",
+            "status": "PASS",
+            "observations": {
+                "client_id": 3,
+                "project_id": 3
+            },
+            "http": [
+                {
+                    "request": "POST /admin/ops/clients",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "PUT /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /admin/ops/projects",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "PUT /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Payment writes, exact project totals and ledger reversal",
+            "status": "PASS",
+            "observations": {
+                "opening": {
+                    "received": "0.00",
+                    "balance": "1000.00",
+                    "ledger_rows": 0
+                },
+                "afterCreates": {
+                    "received": "125.35",
+                    "balance": "874.65",
+                    "ledger_rows": 2
+                },
+                "afterEdit": {
+                    "received": "158.52",
+                    "balance": "841.48",
+                    "ledger_rows": 2
+                },
+                "afterFirstDelete": {
+                    "received": "25.10",
+                    "balance": "974.90",
+                    "ledger_rows": 1
+                },
+                "afterFinalDelete": {
+                    "received": "0.00",
+                    "balance": "1000.00",
+                    "ledger_rows": 0
+                }
+            },
+            "http": [
+                {
+                    "request": "POST /admin/ops/finance/payments",
+                    "expected_status": 422,
+                    "actual_status": 422
+                },
+                {
+                    "request": "GET /admin/ops/finance/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "POST /admin/ops/finance/payments",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "POST /admin/ops/finance/payments",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "GET /admin/ops/finance/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "PUT /admin/ops/finance/payments/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/payments/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "DELETE /admin/ops/finance/payments/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/payments/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "GET /admin/ops/finance/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "DELETE /admin/ops/finance/payments/2",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/projects/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/clients/3",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Bug screenshot upload, download and removal",
+            "status": "PASS",
+            "observations": {
+                "stored_bytes": 68,
+                "deleted": true
+            },
+            "http": [
+                {
+                    "request": "POST /admin/ops/bugs",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "POST /admin/ops/bugs/1/screenshots",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "GET /admin/ops/bugs/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/bugs/1/screenshots/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "DELETE /admin/ops/bugs/1/screenshots/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/bugs/1/screenshots/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                },
+                {
+                    "request": "GET /admin/ops/bugs/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                }
+            ]
+        },
+        {
+            "case": "Expense create, edit and delete",
+            "status": "PASS",
+            "observations": {
+                "created_amount": "12.35",
+                "updated_amount": "14.67",
+                "deleted": true
+            },
+            "http": [
+                {
+                    "request": "POST /admin/ops/finance/expenses",
+                    "expected_status": 201,
+                    "actual_status": 201
+                },
+                {
+                    "request": "GET /admin/ops/finance/expenses/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "PUT /admin/ops/finance/expenses/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/expenses/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "DELETE /admin/ops/finance/expenses/1",
+                    "expected_status": 200,
+                    "actual_status": 200
+                },
+                {
+                    "request": "GET /admin/ops/finance/expenses/1",
+                    "expected_status": 404,
+                    "actual_status": 404
+                }
+            ]
+        }
+    ]
+}

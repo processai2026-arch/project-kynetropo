@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useMemo, useState } from "react";
 import { FileUp } from "lucide-react";
-import { ActionDialog } from "@/components/ActionDialog";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { opsFinanceApi, type ExpenseImportRow } from "@/lib/api/ops";
 import { categoryLabel, monthLabel } from "./ExpenseBits";
 
@@ -44,7 +44,7 @@ export function parseMoneyManager(text: string): ParsedFile {
 }
 
 /** Choose the file, see it month by month, then import; repeats are skipped. */
-export function ImportExpensesDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; onDone: () => void }) {
+export function ImportExpensesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const [file, setFile] = useState<ParsedFile | null>(null);
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -92,7 +92,6 @@ export function ImportExpensesDialog({ open, onOpenChange, onDone }: { open: boo
       onConfirm={async () => {
         if (!file) return;
         await opsFinanceApi.importExpenses(file.expenses);
-        onDone();
       }}
     >
       <div className="space-y-4 text-sm">
@@ -114,7 +113,7 @@ export function ImportExpensesDialog({ open, onOpenChange, onDone }: { open: boo
               <b>{rupees(file.expenses.reduce((s, e) => s + e.amount, 0))}</b> in all.
             </p>
             {check && (
-              <p className={check.added === 0 ? "text-muted-foreground" : "text-emerald-700"}>
+              <p className={check.added === 0 ? "text-muted-foreground" : "text-success-foreground"}>
                 {check.added === 0
                   ? "All of them are already in Expenses — nothing new to add."
                   : <>{check.added} new ({rupees(check.added_amount)}) will be added{check.skipped ? `; ${check.skipped} already there will be skipped` : ""}.</>}

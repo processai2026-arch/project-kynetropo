@@ -1,3 +1,4 @@
+import { Loader } from "@/components/ui/loader";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,13 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Panel } from "@/components/shared/Panel";
 import { apiFetch } from "@/lib/api/client";
 import { customersApi, employeesApi } from "@/lib/api/krish";
 import type { Customer, Employee } from "@/types/krish";
-import { UserPlus, Loader2 } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 
@@ -123,14 +124,14 @@ export default function UserManagement() {
                     <td className="py-3 px-4 text-card-foreground">{c.email}</td>
                     <td className="py-3 px-4 text-card-foreground">{c.phone}</td>
                     <td className="py-3 px-4">
-                      <Badge className={cn("border capitalize", c.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-gray-100 text-gray-500 border-gray-200")}>
+                      <Badge className={cn("border capitalize", c.status === "active" ? "bg-success-surface text-success-foreground border-success-border" : "bg-neutral-surface text-neutral-foreground border-neutral-border")}>
                         {c.status}
                       </Badge>
                     </td>
                     <td className="py-3 px-4">
                       {c.user_id
-                        ? <Badge className="border bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge>
-                        : <Badge className="border bg-gray-100 text-gray-500 border-gray-200">No Login</Badge>}
+                        ? <Badge className="border bg-success-surface text-success-foreground border-success-border">Active</Badge>
+                        : <Badge className="border bg-neutral-surface text-neutral-foreground border-neutral-border">No Login</Badge>}
                     </td>
                     <td className="py-3 px-4">
                       {!c.user_id && (
@@ -172,14 +173,14 @@ export default function UserManagement() {
                     <td className="py-3 px-4 text-card-foreground">{emp.phone}</td>
                     <td className="py-3 px-4 text-card-foreground">{emp.designation ?? "—"}</td>
                     <td className="py-3 px-4">
-                      <Badge className={cn("border capitalize", emp.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-gray-100 text-gray-500 border-gray-200")}>
+                      <Badge className={cn("border capitalize", emp.status === "active" ? "bg-success-surface text-success-foreground border-success-border" : "bg-neutral-surface text-neutral-foreground border-neutral-border")}>
                         {emp.status}
                       </Badge>
                     </td>
                     <td className="py-3 px-4">
                       {emp.user_id
-                        ? <Badge className="border bg-emerald-50 text-emerald-700 border-emerald-200">Active</Badge>
-                        : <Badge className="border bg-gray-100 text-gray-500 border-gray-200">No Login</Badge>}
+                        ? <Badge className="border bg-success-surface text-success-foreground border-success-border">Active</Badge>
+                        : <Badge className="border bg-neutral-surface text-neutral-foreground border-neutral-border">No Login</Badge>}
                     </td>
                     <td className="py-3 px-4">
                       {!emp.user_id && (
@@ -219,7 +220,7 @@ export default function UserManagement() {
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
               <Button type="submit" disabled={saving}>
-                {saving ? <><Loader2 className="h-4 w-4 animate-spin mr-1" />Creating…</> : "Create Login"}
+                {saving ? <><Loader decorative className="h-4 w-4 mr-1" />Creating…</> : "Create Login"}
               </Button>
             </div>
           </form>

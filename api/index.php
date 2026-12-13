@@ -57,16 +57,19 @@ unset($_allowedOrigins, $_requestOrigin);
 header('Content-Type: application/json; charset=UTF-8');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    if (defined('KYNETROPO_QA')) header('X-QA-Mode: 1');
     http_response_code(204);
     exit;
 }
 
 // --- JWT secret guard ---------------------------------------------------------
-if (
+define('HEALTH_REQUEST', ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+    && preg_match('#^(?:/api)?/health/*$#D', (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)) === 1);
+if (!HEALTH_REQUEST && (
     !defined('JWT_SECRET') ||
     strlen(JWT_SECRET) < 32 ||
     JWT_SECRET === 'CHANGE_THIS_TO_A_LONG_RANDOM_STRING_AT_LEAST_64_CHARS'
-) {
+)) {
     error_log('[Config] JWT_SECRET is missing or is still the default placeholder');
     Response::error('Server misconfiguration', 500);
 }

@@ -43,7 +43,7 @@ The script refuses to leave a release that contains `.env`, logs, `src/`, `tests
    ```
    mysql DB_NAME < public_html/database/NNN_name.sql
    ```
-   Do **not** run `php database/migrate.php` on production. It re-applies every migration and has never been run there; test it on a copy of the production database first if you ever need it.
+   Keep using the manual upgrade procedure on production. The runner records its own successful executions in `schema_migrations`. A database upgraded by hand may have older files that are absent from that history.
 
 5. **Smoke test.** Over SSH:
    ```
@@ -59,6 +59,17 @@ The script refuses to leave a release that contains `.env`, logs, `src/`, `tests
 6. **Verify manually.** Sign in and open a page from each module. Check the browser console and `api/error_log` for new errors.
 
 7. **Cloudflare cache.** If any page returns 404 after a correct deploy, purge the Cloudflare cache for that URL (Dashboard → Caching → Purge Cache → Custom Purge).
+
+## Fresh database baseline
+
+For the isolated HTTP contract, `npm run qa:db` loads a self-contained fixture schema and verifies that the second migration run applies nothing. [Local QA guide](qa/README.md)
+
+Use a dedicated empty development or QA database. The numbered migrations extend the legacy schema, so load the baseline before running them.
+
+1. Load `database/legacy/auth_tables.sql` for the current `users`, refresh token, and access revocation schemas.
+2. Load the legacy Ops DDL from `database/legacy/create_ops_*.sql`. Load `create_ops_document_checklist.sql` before `create_ops_checklist_files.sql`, `create_ops_meetings.sql` before `create_ops_meeting_followups.sql`, `create_ops_projects.sql` before `create_ops_project_notes.sql`, and `create_ops_sop.sql` before `create_ops_sop_files.sql`. Apply `add_ops_project_due_dates.sql` once if those project columns are absent. For a schema-only baseline, omit the seed inserts from the SOP and process scripts. The old `KYNETROPO_OPS_COMPLETE_SETUP.sql` snapshot contains sample records and has a different auth schema.
+3. Supply the original shared app base schema before running the full numbered set. Use a schema-only export from a known-good instance of that base. The checked-in legacy files cover some prerequisites such as `products`, `orders`, and `employees`, but omit core shared tables such as `invoices`, `invoice_items`, `quotes`, `queries`, and `chat_messages`. Migration 005 also expects the older `settings.description` column. `FULL_SETUP.sql` defines the scan-invoice module and cannot fill those gaps.
+4. Point `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` at the disposable database and run `php database/migrate.php --env-only`. The runner bootstraps migration history, applies pending files below 100, runs the tenant pass, then applies pending files from 100 onward. It records a file only after its statements succeed. A failed file is reported by name and causes a nonzero exit. Check for partial schema changes before retrying a failed file, since MySQL can commit DDL before a later statement fails.
 
 ## Rollback
 

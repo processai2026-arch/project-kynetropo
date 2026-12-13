@@ -9,8 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { opsReportsApi, type ReportColumn, type ReportResult } from "@/lib/api/opsReports";
 import { ReportExportDialog } from "@/components/reports/ReportExportDialog";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { SectionCard } from "@/components/SectionCard";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { Panel } from "@/components/shared/Panel";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 
 function cell(value: unknown, type: ReportColumn["type"]) {
@@ -129,7 +129,7 @@ export default function OpsReportView() {
         )}
       </div>
 
-      <SectionCard bodyPadding="">
+      <Panel flush>
         <ScrollableX>
           <table className="w-full min-w-[42rem] text-sm">
             <thead className="border-b bg-muted/50">
@@ -168,7 +168,7 @@ export default function OpsReportView() {
             </tbody>
           </table>
         </ScrollableX>
-      </SectionCard>
+      </Panel>
 
       {report && (
         <ReportExportDialog

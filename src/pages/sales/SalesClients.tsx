@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Building2, CalendarClock, Lock, Search, User } from "lucide-react";
@@ -6,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { opsClientsApi } from "@/lib/api/ops";
 import { useClientList } from "@/hooks/useClientList";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { formatDate } from "@/components/sales/SalesBits";
 import type { OpsClient } from "@/types/ops";
 import { cn } from "@/lib/utils";
@@ -30,16 +31,16 @@ const inr = (n: number) =>
   "₹" + Math.round(n).toLocaleString("en-IN");
 
 const healthStyles: Record<string, string> = {
-  green: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  yellow: "bg-amber-50 text-amber-600 border-amber-200",
-  red: "bg-red-50 text-red-600 border-red-200",
+  green: "bg-success-surface phone-skin:bg-emerald-50 text-success-foreground phone-skin:text-emerald-700 border-success-border phone-skin:border-emerald-200",
+  yellow: "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-600 border-warning-border phone-skin:border-amber-200",
+  red: "bg-danger-surface phone-skin:bg-red-50 text-danger-foreground phone-skin:text-red-600 border-danger-border phone-skin:border-red-200",
 };
 
 const paymentStyles: Record<string, string> = {
-  paid: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  partial: "bg-amber-50 text-amber-600 border-amber-200",
+  paid: "bg-success-surface phone-skin:bg-emerald-50 text-success-foreground phone-skin:text-emerald-700 border-success-border phone-skin:border-emerald-200",
+  partial: "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-600 border-warning-border phone-skin:border-amber-200",
   pending: "bg-muted text-muted-foreground border-border",
-  overdue: "bg-red-50 text-red-600 border-red-200",
+  overdue: "bg-danger-surface phone-skin:bg-red-50 text-danger-foreground phone-skin:text-red-600 border-danger-border phone-skin:border-red-200",
 };
 
 /** One figure. Dashes for absent rather than ₹0, which would be a claim. */
@@ -102,11 +103,11 @@ function ClientCard({ client }: { client: OpsClient }) {
       {/* The money */}
       <div className="mt-3 grid grid-cols-3 gap-3">
         <Money label="Amount" value={client.quoted} />
-        <Money label="Paid" value={client.received} tone="text-emerald-700" />
+        <Money label="Paid" value={client.received} tone="text-success-foreground phone-skin:text-emerald-700" />
         <Money
           label="Balance"
           value={client.balance_due}
-          tone={client.balance_due && client.balance_due > 0 ? "text-red-600" : undefined}
+          tone={client.balance_due && client.balance_due > 0 ? "text-danger-foreground phone-skin:text-red-600" : undefined}
         />
       </div>
 
@@ -196,8 +197,8 @@ export default function SalesClients() {
               <Block>
                 <div className="grid grid-cols-3 gap-3 p-4">
                   <Money label="Amount" value={totals.quoted} />
-                  <Money label="Paid" value={totals.received} tone="text-emerald-700" />
-                  <Money label="Balance" value={totals.balance} tone={totals.balance > 0 ? "text-red-600" : undefined} />
+                  <Money label="Paid" value={totals.received} tone="text-success-foreground phone-skin:text-emerald-700" />
+                  <Money label="Balance" value={totals.balance} tone={totals.balance > 0 ? "text-danger-foreground phone-skin:text-red-600" : undefined} />
                 </div>
               </Block>
               <List title={`${list.allRows.length} client${list.allRows.length === 1 ? "" : "s"}`}>
@@ -207,7 +208,7 @@ export default function SalesClients() {
                     meta={c.client_code || undefined}
                     sub={<>
                       {[c.company || c.project_name, c.stage].filter(Boolean).join(" · ")}
-                      {c.balance_due ? <span className={cn(c.balance_due > 0 && "text-red-600")}> · {inr(c.balance_due)} due</span> : null}
+                      {c.balance_due ? <span className={cn(c.balance_due > 0 && "text-danger-foreground phone-skin:text-red-600")}> · {inr(c.balance_due)} due</span> : null}
                     </>}
                     end={c.payment_status ? <Pill tone={PAY_TONE[c.payment_status] ?? "muted"}>{c.payment_status}</Pill> : null} />
                 ))}
@@ -260,7 +261,7 @@ export default function SalesClients() {
         {list.initialLoading ? (
           <div className="space-y-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-52 w-full animate-pulse rounded-2xl bg-muted" />
+              <Skeleton key={i} className="h-52 w-full rounded-2xl" />
             ))}
           </div>
         ) : list.allRows.length === 0 ? (
@@ -278,11 +279,11 @@ export default function SalesClients() {
               </p>
               <div className="mt-2 grid grid-cols-3 gap-3">
                 <Money label="Amount" value={totals.quoted} />
-                <Money label="Paid" value={totals.received} tone="text-emerald-700" />
+                <Money label="Paid" value={totals.received} tone="text-success-foreground phone-skin:text-emerald-700" />
                 <Money
                   label="Balance"
                   value={totals.balance}
-                  tone={totals.balance > 0 ? "text-red-600" : undefined}
+                  tone={totals.balance > 0 ? "text-danger-foreground phone-skin:text-red-600" : undefined}
                 />
               </div>
             </div>

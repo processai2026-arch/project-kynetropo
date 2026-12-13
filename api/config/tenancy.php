@@ -11,8 +11,13 @@
 // `tenant_connections` table; its password is decrypted with TENANT_ENC_KEY.
 
 $_envPath = dirname(__DIR__, 2) . '/.env';
-$_env     = [];
-if (file_exists($_envPath)) {
+$_env     = defined('KYNETROPO_QA') ? QA_DATABASE_CONFIG + [
+    'CP_DB_NAME' => QA_DATABASE_CONFIG['DB_NAME'],
+    'TENANCY_ENABLED' => 'true',
+    'TENANT_RESOLUTION' => 'header',
+    'APP_ROOT_DOMAIN' => '127.0.0.1',
+] : [];
+if (!defined('KYNETROPO_QA') && file_exists($_envPath)) {
     foreach (file($_envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $_line) {
         if (str_starts_with(trim($_line), '#') || !str_contains($_line, '=')) continue;
         [$_k, $_v] = array_map('trim', explode('=', $_line, 2));

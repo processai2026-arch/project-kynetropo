@@ -422,6 +422,19 @@ final class OpsAmc
     private const REVERTIBLE = ['start_date', 'renewal_date', 'term_paid', 'payment_id', 'payment_mode'];
 
     /**
+     * A Finance payment of $paymentId is being deleted: if it is an AMC's
+     * current payment, the AMC goes back to how it was before it was
+     * collected (or, for an older payment, that year is unpaid again).
+     */
+    public static function paymentRemoved(int $tenantId, int $paymentId, string $by = ''): void
+    {
+        $amc = Database::fetch('SELECT * FROM ops_amc_records WHERE payment_id = ? AND tenant_id = ? LIMIT 1', [$paymentId, $tenantId]);
+        $payment = Database::fetch('SELECT * FROM ops_payments WHERE id = ? AND tenant_id = ? LIMIT 1', [$paymentId, $tenantId]);
+        if (!$amc || !$payment) return;
+        self::restoreBefore($tenantId, $amc, $payment, $by);
+    }
+
+    /**
      * The AMC payment $payment (the AMC's current one) is going: put the AMC
      * back as it was before it was collected. A payment recorded before that
      * was kept (or entered with the first year) leaves the year unpaid.

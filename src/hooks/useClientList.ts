@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { errorMessage } from "@/lib/api/errors";
+import { pluralize } from "@/lib/format";
+import { sortRows, useListSort, type SortValue } from "@/hooks/useListSort";
 import { toast } from "sonner";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, type PaginationMeta, type SortDir } from "@/types/common";
 
-/**
- * Everything a list page's register (`ListShell`) needs: the rows on screen,
- * search, filters, sorting and paging.
- *
- * Same shape as chennis-raymondshop's `useServerList`, so its `ListShell` works
- * unchanged — but this one holds the whole list in the browser, because the ops
- * endpoints return every row at once. Searching, filtering, sorting and paging
- * happen here, and `reload()` fetches the list again after a save or delete.
- */
+/** The current list view and the controls used by ListShell. */
 export interface ListState<T> {
   /** The current page of rows. */
   rows: T[];
@@ -21,6 +16,7 @@ export interface ListState<T> {
   pagination: PaginationMeta | null;
   loading: boolean;
   initialLoading: boolean;
+  error: string | null;
   search: string;
   setSearch: (value: string) => void;
   filters: Record<string, string>;
@@ -40,13 +36,27 @@ export interface ListState<T> {
 
 export interface ClientListOptions<T> {
   /** Text the search box matches against (case-insensitive). */
-  searchText?: (row: T) => Array<string | number | null | undefined>;
+  searchText?: (row: T) => Array<SortValue>;
   /** Column sort keys → the value to sort by. */
-  sorts?: Record<string, (row: T) => string | number | null | undefined>;
+  sorts?: Record<string, (row: T) => SortValue>;
+  columns?: ReadonlyArray<{ key: string; sortValue?: (row: T) => SortValue }>;
+  /** Pass active filters to the loader and fetch again when they change. */
+  serverFilters?: boolean;
+  initialFilters?: Record<string, string>;
   defaultSort?: string;
   defaultDir?: SortDir;
   /** Filter keys → does this row pass that value? A blank value passes everything. */
   filters?: Record<string, (row: T, value: string) => boolean>;
+}
+
+export function listSubtitle(
+  list: Pick<ListState<unknown>, "loading" | "error" | "pagination" | "isFiltered">,
+  itemLabel: string,
+  status: Array<string | false> = [],
+): string | undefined {
+  if (list.loading || list.error || !list.pagination) return undefined;
+  const count = pluralize(list.pagination.total, itemLabel);
+  return [list.isFiltered ? `${count} matching` : count, ...status.filter(Boolean)].join(" · ");
 }
 
 const SIZE_KEY = "eco_page_size";
@@ -65,14 +75,16 @@ export function rememberSize(size: number): void {
   try { localStorage.setItem(SIZE_KEY, String(size)); } catch { /* private mode: keep it for this page only */ }
 }
 
-export function useClientList<T>(load: () => Promise<T[]>, options: ClientListOptions<T> = {}): ListState<T> {
+export function useClientList<T>(load: (filters: Record<string, string>) => Promise<T[]>, options: ClientListOptions<T> = {}): ListState<T> {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearchState] = useState("");
-  const [filters, setFilterState] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState(options.defaultSort ?? "");
-  const [dir, setDir] = useState<SortDir>(options.defaultDir ?? "asc");
+  const [filters, setFilterState] = useState<Record<string, string>>(options.initialFilters ?? {});
+  const serverFilters = options.serverFilters ? filters : null;
+  const [loadedFilters, setLoadedFilters] = useState(serverFilters);
+  const { sort, dir, toggleSort: changeSort } = useListSort(options.defaultSort, options.defaultDir);
   const [page, setPage] = useState(1);
   const [perPage, setPerPageState] = useState(storedSize);
 
@@ -88,15 +100,33 @@ export function useClientList<T>(load: () => Promise<T[]>, options: ClientListOp
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    loadRef.current()
-      .then((rows) => { if (alive) setData(Array.isArray(rows) ? rows : []); })
-      .catch((e) => { if (alive) toast.error(e instanceof Error ? e.message : "Failed to load"); })
-      .finally(() => { if (alive) { setLoading(false); setInitialLoading(false); } });
+    setError(null);
+    const params = Object.fromEntries(Object.entries(serverFilters ?? {}).filter(([, value]) => value !== ""));
+    void Promise.resolve().then(() => loadRef.current(params))
+      .then((rows) => {
+        if (!Array.isArray(rows)) throw new Error("Invalid list response");
+        if (alive) setData(rows);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        const message = errorMessage(e, "Failed to load");
+        setError(message);
+        // Existing phone consumers display their own list and use the toast.
+        if (!optsRef.current.columns) toast.error(message);
+      })
+      .finally(() => {
+        if (!alive) return;
+        setLoadedFilters(serverFilters);
+        setLoading(false);
+        setInitialLoading(false);
+      });
     return () => { alive = false; };
-  }, [tick]);
+  }, [tick, serverFilters]);
 
+  const filterPending = loadedFilters !== serverFilters;
   const allRows = useMemo(() => {
-    const { searchText, filters: tests, sorts } = optsRef.current;
+    if (filterPending) return [];
+    const { searchText, filters: tests, sorts, columns } = optsRef.current;
     const q = search.trim().toLowerCase();
     let rows = data;
     if (q && searchText) {
@@ -106,19 +136,9 @@ export function useClientList<T>(load: () => Promise<T[]>, options: ClientListOp
       const test = tests?.[key];
       if (value && test) rows = rows.filter((r) => test(r, value));
     }
-    const by = sort ? sorts?.[sort] : undefined;
-    if (by) {
-      const sign = dir === "asc" ? 1 : -1;
-      rows = [...rows].sort((a, b) => {
-        const x = by(a), y = by(b);
-        if (x === y) return 0;
-        if (x === null || x === undefined || x === "") return 1; // blanks last, either direction
-        if (y === null || y === undefined || y === "") return -1;
-        return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * sign;
-      });
-    }
-    return rows;
-  }, [data, search, filters, sort, dir]);
+    const by = sort ? sorts?.[sort] ?? columns?.find((c) => c.key === sort)?.sortValue : undefined;
+    return by ? sortRows(rows, by, dir) : rows;
+  }, [data, search, filters, sort, dir, filterPending]);
 
   const totalPages = Math.max(1, Math.ceil(allRows.length / perPage));
   const current = Math.min(page, totalPages);
@@ -128,11 +148,9 @@ export function useClientList<T>(load: () => Promise<T[]>, options: ClientListOp
   const setFilter = useCallback((key: string, value: string) => { setFilterState((f) => ({ ...f, [key]: value })); setPage(1); }, []);
   const setFilters = useCallback((patch: Record<string, string>) => { setFilterState((f) => ({ ...f, ...patch })); setPage(1); }, []);
   const toggleSort = useCallback((key: string) => {
-    setSort((prev) => {
-      setDir((d) => (prev === key ? (d === "asc" ? "desc" : "asc") : "asc"));
-      return key;
-    });
-  }, []);
+    changeSort(key);
+    setPage(1);
+  }, [changeSort]);
   const setPerPage = useCallback((size: number) => {
     setPerPageState(size);
     setPage(1);
@@ -145,10 +163,11 @@ export function useClientList<T>(load: () => Promise<T[]>, options: ClientListOp
   return {
     rows,
     allRows,
-    source: data,
+    source: filterPending || (error && serverFilters) ? [] : data,
     pagination: { page: current, per_page: perPage, total: allRows.length, total_pages: totalPages },
-    loading,
-    initialLoading,
+    loading: loading || filterPending,
+    initialLoading: initialLoading || filterPending,
+    error: filterPending ? null : error,
     search,
     setSearch,
     filters,

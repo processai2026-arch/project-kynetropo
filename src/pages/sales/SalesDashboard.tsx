@@ -9,12 +9,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { salesDashboardApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
-import { PageHeader } from "@/components/PageHeader";
-import { StatsRow } from "@/components/StatsRow";
-import { SectionCard } from "@/components/SectionCard";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatsRow } from "@/components/shared/StatsRow";
+import { Panel } from "@/components/shared/Panel";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
+import { RecordListPage } from "@/components/shared/RecordListPage";
 import { ViewAsSwitcher } from "@/components/sales/ViewAsSwitcher";
 import { TemperatureBadge, formatDate, formatTime, humanise } from "@/components/sales/SalesBits";
 import type { SalesDashboard as Dashboard, SalesFollowup, SalesMeeting } from "@/types/sales";
@@ -226,7 +226,7 @@ export default function SalesDashboard() {
         <>
           {/*
            * Desktop uses the platform's own dashboard furniture — PageHeader,
-           * StatCard, SectionCard — so Sales looks like the rest of Kynetropo
+           * StatCard, Panel — so Sales looks like the rest of Kynetropo
            * rather than a phone screen stretched wide.
            */}
           <PageHeader
@@ -275,7 +275,7 @@ export default function SalesDashboard() {
             ]}
           />
 
-          <SectionCard title="Quick Actions">
+          <Panel sectionStyle title="Quick Actions">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
                 { label: "Add New Lead", to: "/sales/leads/new", icon: UserPlus, permission: "sales.leads.create" },
@@ -293,15 +293,15 @@ export default function SalesDashboard() {
                   </Button>
                 ))}
             </div>
-          </SectionCard>
+          </Panel>
         </>
 
       {/* Lead temperature summary */}
       <div className="grid grid-cols-3 gap-3">
         {([
-          { label: "Hot", value: s.hot, cls: "text-red-600", icon: Flame },
-          { label: "Warm", value: s.warm, cls: "text-amber-600", icon: TrendingUp },
-          { label: "Cold", value: s.cold, cls: "text-slate-500", icon: Users },
+          { label: "Hot", value: s.hot, cls: "text-danger-foreground phone-skin:text-red-600", icon: Flame },
+          { label: "Warm", value: s.warm, cls: "text-warning-foreground phone-skin:text-amber-600", icon: TrendingUp },
+          { label: "Cold", value: s.cold, cls: "text-neutral-foreground phone-skin:text-slate-500", icon: Users },
         ] as const).map((t) => (
           <Link
             key={t.label}
@@ -427,7 +427,7 @@ export default function SalesDashboard() {
                     {l.phone ? ` · ${l.phone}` : ""}
                   </p>
                 </div>
-                <Flame className="h-4 w-4 shrink-0 text-red-500" />
+                <Flame className="h-4 w-4 shrink-0 text-danger-foreground phone-skin:text-red-500" />
               </Link>
             ))}
           </div>
@@ -458,7 +458,7 @@ export default function SalesDashboard() {
                   className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-left shadow-sm transition-colors hover:bg-muted/40"
                 >
                   <span className="min-w-0 truncate text-sm font-medium text-card-foreground">{c.title}</span>
-                  <Trophy className="h-4 w-4 shrink-0 text-amber-500" />
+                  <Trophy className="h-4 w-4 shrink-0 text-warning-foreground phone-skin:text-amber-500" />
                 </button>
               ))}
             </div>

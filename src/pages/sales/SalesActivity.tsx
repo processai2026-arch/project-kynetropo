@@ -9,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { salesDashboardApi } from "@/lib/api/sales";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { formatDateTime } from "@/components/sales/SalesBits";
 import type { SalesFeedEvent } from "@/types/sales";
 import { cn } from "@/lib/utils";
@@ -39,9 +39,9 @@ function iconFor(event: SalesFeedEvent) {
 }
 
 function toneFor(event: SalesFeedEvent): string {
-  if (event.type === "lead_converted") return "bg-emerald-500";
-  if (event.type === "comment_added") return "bg-sky-500";
-  if (event.source === "challenge") return "bg-amber-500";
+  if (event.type === "lead_converted") return "bg-success-foreground phone-skin:bg-emerald-500";
+  if (event.type === "comment_added") return "bg-brand-foreground phone-skin:bg-sky-500";
+  if (event.source === "challenge") return "bg-warning-foreground phone-skin:bg-amber-500";
   if (event.type === "call_logged") return "bg-primary";
   return "bg-muted-foreground/50";
 }
@@ -113,13 +113,13 @@ export default function SalesActivity() {
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
-                live ? "border-emerald-500/40 text-emerald-700" : "text-muted-foreground",
+                live ? "border-success-border/40 phone-skin:border-emerald-500/40 text-success-foreground phone-skin:text-emerald-700" : "text-muted-foreground",
               )}
             >
               <span
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  live ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/50",
+                  live ? "phone-skin:animate-pulse bg-success-foreground phone-skin:bg-emerald-500" : "bg-muted-foreground/50",
                 )}
               />
               {live ? "Live" : "Paused"}

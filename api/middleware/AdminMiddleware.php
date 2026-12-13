@@ -66,7 +66,7 @@ class AdminMiddleware
         if (self::$erpWebUsers === null) {
             $raw = '';
             $path = dirname(__DIR__, 2) . '/.env';
-            if (is_file($path)) {
+            if (!defined('KYNETROPO_QA') && is_file($path)) {
                 foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
                     if (str_starts_with(trim($line), 'ERP_WEB_USERS=')) {
                         $raw = trim(explode('=', $line, 2)[1], " \t\"'");

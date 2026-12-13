@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
+import { errorMessage } from "@/lib/api/errors";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { ListActions } from "@/components/shared/ListActions";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { opsMeetingsApi, opsClientsApi, opsProjectsApi } from "@/lib/api/ops";
 import type { OpsMeeting, OpsClient, OpsProject } from "@/types/ops";
 import { Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { ScrollableX } from "@/components/ui/scrollable-x";
-import { usePagedRows } from "@/hooks/usePagedRows";
 
 const typeLabels: Record<string, string> = {
   google_meet: "Google Meet", in_person: "In-Person",
@@ -27,34 +29,35 @@ const EMPTY: Partial<OpsMeeting> = {
   link: "", attendees: "", agenda: "", outcome: "", next_action: "", next_followup: "", booked_by: "",
 };
 
+const meetingDate = (date: string) => new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+const meetingType = (m: OpsMeeting) => typeLabels[m.type] ?? m.type;
+
+const columns: Column<OpsMeeting>[] = [
+  { key: "date", label: "Date", sortValue: (m) => m.date.slice(0, 10), render: (m) => meetingDate(m.date) },
+  { key: "client", label: "Client", sortValue: (m) => m.client_name, truncate: true },
+  { key: "project", label: "Project", sortValue: (m) => m.project_name, truncate: true },
+  { key: "type", label: "Type", sortValue: meetingType,
+    render: (m) => <Badge variant="outline" className="text-xs">{meetingType(m)}</Badge> },
+  { key: "outcome", label: "Outcome", sortValue: (m) => m.outcome || null, fill: true },
+  { key: "followup", label: "Next Follow-up", sortValue: (m) => m.next_followup },
+  { key: "booked", label: "Booked By", sortValue: (m) => m.booked_by || null, truncate: true },
+];
+
 export default function Meetings() {
-  const [items, setItems]       = useState<OpsMeeting[]>([]);
-  const paged = usePagedRows(items, "meetings");
+  const list = useClientList(async (filters) => (await opsMeetingsApi.list(filters)).data, {
+    columns,
+    searchText: m => [meetingDate(m.date), m.client_name, m.project_name, meetingType(m), m.outcome, m.next_followup, m.booked_by],
+    serverFilters: true,
+  });
   const [clients, setClients]   = useState<OpsClient[]>([]);
   const [projects, setProjects] = useState<OpsProject[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [clientFilter, setClientFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo]     = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing]   = useState<OpsMeeting | null>(null);
   const [form, setForm]         = useState<Partial<OpsMeeting>>(EMPTY);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving]     = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (clientFilter !== "all") params.client_id = clientFilter;
-      if (dateFrom) params.date_from = dateFrom;
-      if (dateTo)   params.date_to   = dateTo;
-      const res = await opsMeetingsApi.list(params);
-      setItems(res.data ?? []);
-    } catch { toast.error("Failed to load meetings"); }
-    finally  { setLoading(false); }
-  }, [clientFilter, dateFrom, dateTo]);
-
-  useEffect(() => { load(); }, [load]);
   useEffect(() => {
     opsClientsApi.list().then(r => setClients(r.data ?? [])).catch(() => {});
     opsProjectsApi.list().then(r => setProjects(r.data ?? [])).catch(() => {});
@@ -65,25 +68,31 @@ export default function Meetings() {
     ? projects.filter(p => p.client_id === (form.client_id as number))
     : projects;
 
-  const openCreate = () => { setEditing(null); setForm(EMPTY); setFormOpen(true); };
+  const openCreate = () => { setEditing(null); setForm(EMPTY); setErrors({}); setSaveError(null); setFormOpen(true); };
   const openEdit   = (m: OpsMeeting) => {
     setEditing(m);
     setForm({ client_id: m.client_id ?? undefined, project_id: m.project_id ?? undefined,
               date: m.date?.slice(0,16) ?? "", type: m.type, link: m.link ?? "",
               attendees: m.attendees ?? "", agenda: m.agenda ?? "", outcome: m.outcome ?? "",
               next_action: m.next_action ?? "", next_followup: m.next_followup ?? "", booked_by: m.booked_by });
-    setFormOpen(true);
+    setErrors({}); setSaveError(null); setFormOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.date) { toast.error("Date is required"); return; }
+    if (saving) return;
+    const local: Record<string, string> = {};
+    if (!form.date) local.date = "Date is required";
+    setErrors(local);
+    setSaveError(null);
+    if (Object.keys(local).length) return;
+    const body = { ...form, next_followup: form.next_followup || null };
     setSaving(true);
     try {
-      if (editing) { await opsMeetingsApi.update(editing.id, form); toast.success("Meeting updated"); }
-      else         { await opsMeetingsApi.create(form);              toast.success("Meeting scheduled"); }
-      setFormOpen(false); load();
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Save failed"); }
+      if (editing) { await opsMeetingsApi.update(editing.id, body); toast.success("Meeting updated"); }
+      else         { await opsMeetingsApi.create(body);              toast.success("Meeting scheduled"); }
+      setFormOpen(false); list.reload();
+    } catch (err) { setSaveError(errorMessage(err, "Save failed")); }
     finally       { setSaving(false); }
   };
 
@@ -91,130 +100,72 @@ export default function Meetings() {
     <RecordListPage>
       <PageHeader
         title="Meetings"
-        action={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Schedule Meeting</Button>}
+        subtitle={listSubtitle(list, "meeting")}
+        primaryAction={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Schedule Meeting</Button>}
+        secondaryActions={<ListActions filename="meetings" rows={list.error || list.loading ? [] : list.allRows} columns={columns} />}
       />
 
-      <div className="flex flex-wrap gap-3">
-        <Select value={clientFilter} onValueChange={setClientFilter}>
-          <SelectTrigger className="w-[200px]"><SelectValue placeholder="All clients" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Clients</SelectItem>
-            {clients.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-[160px]" />
-        <Input type="date" value={dateTo}   onChange={e => setDateTo(e.target.value)}   className="w-[160px]" />
-      </div>
-
-      <Panel title={`All Meetings (${items.length})`} flush>
-        <ScrollableX>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                {["Date","Client","Project","Type","Outcome","Next Follow-up","Booked By",""].map(h => (
-                  <th key={h} className="text-left py-3 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">
-                  {Array.from({ length: 8 }).map((_, j) => <td key={j} className="py-3 px-4"><Skeleton className="h-4 w-20" /></td>)}
-                </tr>
-              ))}
-              {!loading && items.length === 0 && (
-                <tr><td colSpan={8} className="px-6 py-8 text-center text-muted-foreground text-sm">No meetings found</td></tr>
-              )}
-              {!loading && paged.rows.map(m => (
-                <tr key={m.id} className="border-b hover:bg-muted/30 transition-colors">
-                  <td className="py-3 px-4 text-card-foreground">
-                    {new Date(m.date).toLocaleDateString("en-IN", { day:"2-digit", month:"short", year:"numeric" })}
-                  </td>
-                  <td className="py-3 px-4 text-card-foreground">{m.client_name ?? "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{m.project_name ?? "—"}</td>
-                  <td className="py-3 px-4">
-                    <Badge variant="outline" className="text-xs">{typeLabels[m.type] ?? m.type}</Badge>
-                  </td>
-                  <td className="py-3 px-4 text-card-foreground max-w-[180px] truncate">{m.outcome || "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{m.next_followup ?? "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{m.booked_by || "—"}</td>
-                  <td className="py-3 px-4">
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(m)}><Pencil className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollableX>
-        {paged.bar}
-      </Panel>
+      <ListShell
+        list={list} columns={columns} itemLabel="meeting" searchPlaceholder="Search meetings…"
+        empty="No meetings found" onCreate={openCreate} createLabel="Schedule Meeting"
+        filters={<>
+          <Select value={list.filters.client_id || "all"} onValueChange={(value) => list.setFilter("client_id", value === "all" ? "" : value)}>
+            <SelectTrigger aria-label="Clients" className="w-[200px]"><SelectValue placeholder="All clients" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Clients</SelectItem>
+              {clients.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Input aria-label="From date" type="date" value={list.filters.date_from ?? ""} onChange={e => list.setFilter("date_from", e.target.value)} className="w-[160px]" />
+          <Input aria-label="To date" type="date" value={list.filters.date_to ?? ""}   onChange={e => list.setFilter("date_to", e.target.value)}   className="w-[160px]" />
+        </>}
+        rowLabel={(m) => m.client_name || `meeting #${m.id}`}
+        rowActions={(m) => <DropdownMenuItem onSelect={() => openEdit(m)}><Pencil className="h-4 w-4" /> Edit meeting</DropdownMenuItem>}
+      />
 
       <Dialog open={formOpen} onOpenChange={v => { if (!saving) setFormOpen(v); }}>
-        <DialogContent className="max-w-2xl" onInteractOutside={e => e.preventDefault()}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" onInteractOutside={e => e.preventDefault()}>
           <DialogHeader><DialogTitle>{editing ? "Edit Meeting" : "Schedule Meeting"}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Client</Label>
-                <Select value={String(form.client_id ?? "")} onValueChange={v => set("client_id", v ? Number(v) : undefined)}>
-                  <SelectTrigger><SelectValue placeholder="Select client" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">No client</SelectItem>
-                    {clients.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Project</Label>
-                <Select value={String(form.project_id ?? "")} onValueChange={v => set("project_id", v ? Number(v) : undefined)}>
-                  <SelectTrigger><SelectValue placeholder="Select project" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">No project</SelectItem>
-                    {clientProjects.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Date &amp; Time *</Label>
-                <Input type="datetime-local" value={form.date ?? ""} onChange={e => set("date", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Type</Label>
-                <Select value={form.type ?? "google_meet"} onValueChange={v => set("type", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(typeLabels).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5 col-span-2">
-                <Label>Google Meet Link</Label>
-                <Input value={form.link ?? ""} onChange={e => set("link", e.target.value)} placeholder="https://meet.google.com/..." />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Booked By</Label>
-                <Input value={form.booked_by ?? ""} onChange={e => set("booked_by", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Next Follow-up Date</Label>
-                <Input type="date" value={form.next_followup ?? ""} onChange={e => set("next_followup", e.target.value)} />
-              </div>
-              <div className="space-y-1.5 col-span-2">
-                <Label>Agenda</Label>
-                <Textarea value={form.agenda ?? ""} onChange={e => set("agenda", e.target.value)} rows={2} placeholder="Topics to discuss" />
-              </div>
-              <div className="space-y-1.5 col-span-2">
-                <Label>Outcome (fill after meeting)</Label>
-                <Textarea value={form.outcome ?? ""} onChange={e => set("outcome", e.target.value)} rows={2} placeholder="What was decided…" />
-              </div>
-              <div className="space-y-1.5 col-span-2">
-                <Label>Next Action</Label>
-                <Input value={form.next_action ?? ""} onChange={e => set("next_action", e.target.value)} placeholder="What needs to happen next" />
-              </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Client" htmlFor="meeting-client-id">
+                <NativeSelect id="meeting-client-id" value={String(form.client_id ?? "")} onChange={v => set("client_id", v ? Number(v) : undefined)} placeholder="No client"
+                  options={clients.map(({ id, name }) => ({ value: id, label: name }))} />
+              </Field>
+              <Field label="Project" htmlFor="meeting-project-id">
+                <NativeSelect id="meeting-project-id" value={String(form.project_id ?? "")} onChange={v => set("project_id", v ? Number(v) : undefined)} placeholder="No project"
+                  options={clientProjects.map(({ id, name }) => ({ value: id, label: name }))} />
+              </Field>
+              <Field label="Date &amp; Time" htmlFor="meeting-date" required error={errors.date}>
+                <Input id="meeting-date" type="datetime-local" value={form.date ?? ""} onChange={e => set("date", e.target.value)} />
+              </Field>
+              <Field label="Type" htmlFor="meeting-type">
+                <NativeSelect id="meeting-type" value={form.type ?? "google_meet"} onChange={v => set("type", v)}
+                  options={Object.entries(typeLabels).map(([value, label]) => ({ value, label }))} />
+              </Field>
+              <Field label="Google Meet Link" htmlFor="meeting-link" className="sm:col-span-2">
+                <Input id="meeting-link" value={form.link ?? ""} onChange={e => set("link", e.target.value)} placeholder="https://meet.google.com/..." />
+              </Field>
+              <Field label="Booked By" htmlFor="meeting-booked-by">
+                <Input id="meeting-booked-by" value={form.booked_by ?? ""} onChange={e => set("booked_by", e.target.value)} />
+              </Field>
+              <Field label="Next Follow-up Date" htmlFor="meeting-next-followup">
+                <Input id="meeting-next-followup" type="date" value={form.next_followup ?? ""} onChange={e => set("next_followup", e.target.value)} />
+              </Field>
+              <Field label="Agenda" htmlFor="meeting-agenda" className="sm:col-span-2">
+                <Textarea id="meeting-agenda" value={form.agenda ?? ""} onChange={e => set("agenda", e.target.value)} rows={2} placeholder="Topics to discuss" />
+              </Field>
+              <Field label="Outcome (fill after meeting)" htmlFor="meeting-outcome" className="sm:col-span-2">
+                <Textarea id="meeting-outcome" value={form.outcome ?? ""} onChange={e => set("outcome", e.target.value)} rows={2} placeholder="What was decided…" />
+              </Field>
+              <Field label="Next Action" htmlFor="meeting-next-action" className="sm:col-span-2">
+                <Input id="meeting-next-action" value={form.next_action ?? ""} onChange={e => set("next_action", e.target.value)} placeholder="What needs to happen next" />
+              </Field>
             </div>
+            {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving ? "Saving…" : editing ? "Update" : "Schedule"}</Button>
+              <SavingButton saving={saving} label={editing ? "Update" : "Schedule"} />
             </div>
           </form>
         </DialogContent>

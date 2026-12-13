@@ -33,7 +33,7 @@ class TenantScope
     private const GLOBAL_TABLES = [
         'plans', 'tenants', 'tenant_connections', 'subscriptions',
         'billing_invoices', 'billing_payments', 'platform_admins', 'platform_audit',
-        'migrations', 'schema_migrations',
+        'migrations', 'schema_migrations', 'push_reminder_log',
     ];
 
     /** Discover tenant tables once: any base table that has a `tenant_id` column. */

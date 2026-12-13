@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { STATUS_TONES } from "@/lib/statusTones";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { ListActions } from "@/components/shared/ListActions";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { opsEmployeesApi } from "@/lib/api/ops";
 import type { OpsEmployee } from "@/types/ops";
 import { Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { ScrollableX } from "@/components/ui/scrollable-x";
-import { usePagedRows } from "@/hooks/usePagedRows";
 
 const roleLabels: Record<string, string> = {
   founder: "Founder", qa_tester: "QA Tester", sales_caller: "Sales Caller",
@@ -27,8 +28,8 @@ const accessLabels: Record<string, string> = {
   clients_readonly: "Clients (Read)", clients_followups: "Clients + Follow-ups",
 };
 const statusStyles: Record<string, string> = {
-  active:   "bg-emerald-50 text-emerald-700 border-emerald-200",
-  inactive: "bg-gray-100 text-gray-500 border-gray-200",
+  active:   STATUS_TONES.success,
+  inactive: STATUS_TONES.neutral,
 };
 
 const EMPTY: Partial<OpsEmployee> = {
@@ -36,28 +37,32 @@ const EMPTY: Partial<OpsEmployee> = {
   monthly_pay: 0, start_date: "", status: "active", notes: "",
 };
 
+const columns: Column<OpsEmployee>[] = [
+  { key: "name", label: "Name", sortValue: (e) => e.name, truncate: true, className: "font-medium" },
+  { key: "phone", label: "Phone", sortValue: (e) => e.phone || null },
+  { key: "email", label: "Email", sortValue: (e) => e.email || null, truncate: true },
+  { key: "role", label: "Role", sortValue: (e) => roleLabels[e.role] ?? e.role,
+    render: (e) => <Badge variant="outline" className="text-xs capitalize">{roleLabels[e.role] ?? e.role}</Badge> },
+  { key: "access", label: "Access Level", sortValue: (e) => accessLabels[e.access_level] ?? e.access_level, className: "text-xs" },
+  { key: "pay", label: "Monthly Pay", align: "right", sortValue: (e) => e.monthly_pay > 0 ? Number(e.monthly_pay) : null,
+    render: (e) => e.monthly_pay > 0 ? "—" + Number(e.monthly_pay).toLocaleString("en-IN") : "—" },
+  { key: "start", label: "Start Date", sortValue: (e) => e.start_date },
+  { key: "status", label: "Status", sortValue: (e) => e.status,
+    render: (e) => <Badge className={cn("border capitalize", statusStyles[e.status] ?? "bg-muted text-muted-foreground")}>{e.status}</Badge> },
+];
+
 export default function Employees() {
-  const [items, setItems]         = useState<OpsEmployee[]>([]);
-  const paged = usePagedRows(items, "people");
-  const [loading, setLoading]     = useState(true);
-  const [statusFilter, setStatus] = useState("active");
+  const list = useClientList(async (filters) => (await opsEmployeesApi.list(filters)).data, {
+    columns,
+    searchText: e => [e.name, e.phone, e.email, roleLabels[e.role] ?? e.role, accessLabels[e.access_level] ?? e.access_level, e.status],
+    serverFilters: true,
+    initialFilters: { status: "active" },
+  });
   const [formOpen, setFormOpen]   = useState(false);
   const [editing, setEditing]     = useState<OpsEmployee | null>(null);
   const [form, setForm]           = useState<Partial<OpsEmployee>>(EMPTY);
   const [saving, setSaving]       = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (statusFilter !== "all") params.status = statusFilter;
-      const res = await opsEmployeesApi.list(params);
-      setItems(res.data ?? []);
-    } catch { toast.error("Failed to load employees"); }
-    finally  { setLoading(false); }
-  }, [statusFilter]);
-
-  useEffect(() => { load(); }, [load]);
 
   const set = (k: keyof OpsEmployee, v: unknown) => setForm(f => ({ ...f, [k]: v }));
   const openCreate = () => { setEditing(null); setForm(EMPTY); setFormOpen(true); };
@@ -70,7 +75,7 @@ export default function Employees() {
     try {
       if (editing) { await opsEmployeesApi.update(editing.id, form); toast.success("Employee updated"); }
       else         { await opsEmployeesApi.create(form);              toast.success("Employee added"); }
-      setFormOpen(false); load();
+      setFormOpen(false); list.reload();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Save failed"); }
     finally       { setSaving(false); }
   };
@@ -79,63 +84,27 @@ export default function Employees() {
     <RecordListPage>
       <PageHeader
         title="Employees"
-        action={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Add Employee</Button>}
+        subtitle={listSubtitle(list, "employee")}
+        primaryAction={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Add Employee</Button>}
+        secondaryActions={<ListActions filename="employees" rows={list.error || list.loading ? [] : list.allRows} columns={columns} />}
       />
 
-      <div className="flex gap-3">
-        <Select value={statusFilter} onValueChange={setStatus}>
-          <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Panel title={`Team (${items.length})`} flush>
-        <ScrollableX>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                {["Name","Phone","Email","Role","Access Level","Monthly Pay","Start Date","Status",""].map(h => (
-                  <th key={h} className="text-left py-3 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">{Array.from({ length: 9 }).map((_, j) => <td key={j} className="py-3 px-4"><Skeleton className="h-4 w-20" /></td>)}</tr>
-              ))}
-              {!loading && items.length === 0 && (
-                <tr><td colSpan={9} className="px-6 py-8 text-center text-muted-foreground text-sm">No employees found</td></tr>
-              )}
-              {!loading && paged.rows.map(emp => (
-                <tr key={emp.id} className="border-b hover:bg-muted/30 transition-colors">
-                  <td className="py-3 px-4 font-medium text-card-foreground">{emp.name}</td>
-                  <td className="py-3 px-4 text-card-foreground">{emp.phone || "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{emp.email || "—"}</td>
-                  <td className="py-3 px-4">
-                    <Badge variant="outline" className="text-xs capitalize">{roleLabels[emp.role] ?? emp.role}</Badge>
-                  </td>
-                  <td className="py-3 px-4 text-xs text-card-foreground">{accessLabels[emp.access_level] ?? emp.access_level}</td>
-                  <td className="py-3 px-4 text-card-foreground">
-                    {emp.monthly_pay > 0 ? "₹" + Number(emp.monthly_pay).toLocaleString("en-IN") : "—"}
-                  </td>
-                  <td className="py-3 px-4 text-card-foreground">{emp.start_date ?? "—"}</td>
-                  <td className="py-3 px-4">
-                    <Badge className={cn("border capitalize", statusStyles[emp.status] ?? "bg-muted text-muted-foreground")}>{emp.status}</Badge>
-                  </td>
-                  <td className="py-3 px-4 flex gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(emp)}><Pencil className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollableX>
-        {paged.bar}
-      </Panel>
+      <ListShell
+        list={list} columns={columns} itemLabel="employee" searchPlaceholder="Search employees…"
+        empty="No employees found" onCreate={openCreate} createLabel="Add Employee"
+        filters={<>
+          <Select value={list.filters.status || "all"} onValueChange={(value) => list.setFilter("status", value === "all" ? "" : value)}>
+            <SelectTrigger aria-label="Status" className="w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </>}
+        rowLabel={(e) => e.name}
+        rowActions={(e) => <DropdownMenuItem onSelect={() => openEdit(e)}><Pencil className="h-4 w-4" /> Edit employee</DropdownMenuItem>}
+      />
 
       <Dialog open={formOpen} onOpenChange={v => { if (!saving) setFormOpen(v); }}>
         <DialogContent className="max-w-lg" onInteractOutside={e => e.preventDefault()}>

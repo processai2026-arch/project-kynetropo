@@ -219,6 +219,10 @@ export function daysBetween(from: DateInput, to: DateInput = new Date()): number
 
 // ── Text ───────────────────────────────────────────────────────────────────
 
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString("en-IN")} ${count === 1 ? singular : plural}`;
+}
+
 /** `—` for anything empty, so a null never renders as the word "null". */
 export function dash(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return DASH;

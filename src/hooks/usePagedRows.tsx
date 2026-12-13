@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { PaginationBar } from "@/components/PaginationBar";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { rememberSize, storedSize } from "@/hooks/useClientList";
 
 /**
@@ -8,25 +8,23 @@ import { rememberSize, storedSize } from "@/hooks/useClientList";
  * remembered across every list — UI-STANDARDS §4). Nothing is drawn for an
  * empty table.
  */
-export function usePagedRows<T>(all: T[], itemLabel = "records"): { rows: T[]; bar: ReactNode } {
+export function usePagedRows<T>(all: T[], itemLabel = "record"): { rows: T[]; bar: ReactNode; pager: ReactNode } {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(storedSize);
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   // A filter that leaves fewer pages lands on the last one rather than an empty page.
   const current = Math.min(page, totalPages);
   const rows = useMemo(() => all.slice((current - 1) * perPage, current * perPage), [all, current, perPage]);
-  const bar = all.length === 0 ? null : (
-    <div className="border-t p-4">
-      <PaginationBar
-        page={current}
-        totalPages={totalPages}
-        total={all.length}
-        onPage={setPage}
-        perPage={perPage}
-        onPerPage={(size) => { setPerPage(size); setPage(1); rememberSize(size); }}
-        itemLabel={itemLabel}
-      />
-    </div>
+  const pager = all.length === 0 ? null : (
+    <PaginationBar
+      page={current}
+      totalPages={totalPages}
+      total={all.length}
+      onPage={setPage}
+      perPage={perPage}
+      onPerPage={(size) => { setPerPage(size); setPage(1); rememberSize(size); }}
+      itemLabel={itemLabel}
+    />
   );
-  return { rows, bar };
+  return { rows, pager, bar: pager && <div className="border-t p-4">{pager}</div> };
 }

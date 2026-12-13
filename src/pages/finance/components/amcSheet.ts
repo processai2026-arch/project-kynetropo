@@ -1,5 +1,5 @@
 import type { OpsAmcRecord } from "@/types/ops";
-import type { CompanyProfile } from "@/lib/companyProfile";
+import { defaultBrandColor, type CompanyProfile } from "@/lib/companyProfile";
 import { amcBreakdown } from "./AmcDialogs";
 
 /*
@@ -17,9 +17,9 @@ const day = (iso: string | null | undefined) => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 const gb = (n: number | null | undefined) => (n == null ? "—" : `${Number.isInteger(n) ? n : n.toFixed(1)} GB`);
-const hex = (c: string): [number, number, number] => {
+const hex = (c: string): [number, number, number] | undefined => {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c.trim());
-  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [46, 160, 218];
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : undefined;
 };
 
 /** The file name the sheet downloads as: AMC-<client>-<project>.pdf */
@@ -34,7 +34,7 @@ export async function buildAmcSheet(amc: OpsAmcRecord, company: CompanyProfile):
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const M = 16;
-  const brand = hex(company.primaryColor || "#2ea0da");
+  const brand = hex(company.primaryColor) ?? hex(defaultBrandColor()) ?? [0, 0, 0];
   const b = amcBreakdown({
     base: amc.base_amount ?? amc.amount, users: amc.user_plans ?? [],
     storage_gb: amc.storage_gb, storage_step_gb: amc.storage_step_gb, storage_step_price: amc.storage_step_price, storage_used_gb: amc.storage_used_gb,

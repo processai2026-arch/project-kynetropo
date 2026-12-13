@@ -200,7 +200,7 @@ class AdminOpsClientController
         $data['project']       = $project ? $this->formatProject($project) : null;
         $data['stage_history'] = $stageHistory;
         $data['timeline']      = $timeline;
-        $data['payments']      = $payments;
+        $data['payments']      = array_map([OpsPayment::class, 'format'], $payments);
         $data['meetings']      = $meetings;
         $data['bugs']          = $bugs;
         $data['checklist']     = $checklist;

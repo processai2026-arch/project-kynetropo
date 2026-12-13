@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { salesFollowupsApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { LogCallDialog } from "@/components/sales/LogCallDialog";
 import {
   FollowupEditDialog,
@@ -225,7 +225,7 @@ export default function SalesFollowUps() {
                         )}
                         {can("sales.followups.complete") && (
                           <button type="button" aria-label={`Complete the follow-up with ${name}`} onClick={() => setCompleting(f)}
-                            className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 active:bg-emerald-500/20">
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-success-foreground/10 phone-skin:bg-emerald-500/10 text-success-foreground phone-skin:text-emerald-700 active:bg-success-foreground/20 phone-skin:active:bg-emerald-500/20">
                             <CheckCircle2 className="h-5 w-5" />
                           </button>
                         )}
@@ -390,7 +390,7 @@ export default function SalesFollowUps() {
                 </div>
               ) : f.status === "completed" ? (
                 <div className="mt-3 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-700">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-success-foreground phone-skin:text-emerald-700">
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Completed {formatDate(f.completed_at)}

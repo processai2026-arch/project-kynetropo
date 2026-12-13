@@ -23,7 +23,7 @@
 | `73_sales_ai_actions.php` | CRM and invoice routes that only the Sales AI assistant calls (see `api/ai/sales-endpoint-catalog.json`) |
 | `74_website_enquiries.php` | Public website enquiry form and Cal.com webhook (`/public/enquiries`), and the sales Enquiries screen (`/admin/sales/enquiries`) |
 
-Only the routes the web app calls are registered. Dead code was removed in one pass: 78 controllers, 42 models, 8 services, and 2 helpers that were not referenced by any route were deleted. What remains: 38 controllers, 21 models, 5 services, 9 helpers.
+Controllers handle HTTP and delegate multi-record writes to services such as `OpsPayment`, `OpsAmc` and `OpsRecordRemoval`. Payment create, update and delete lock the project and commit the ledger, project totals and activity together. The Finance endpoints share the payment serializer for reads and writes.
 
 - **Runtime folders.** `api/uploads/`, `api/storage/` and `api/backups/` are written by the API. Stored file paths in the database are relative to `api/` (for example `uploads/meetings/2026/09/x.pdf`), so these folders must stay where they are.
 - **Configuration.** `api/config/*.php` read `.env` from the project root, which is the folder that contains `api/`.
@@ -31,32 +31,36 @@ Only the routes the web app calls are registered. Dead code was removed in one p
 
 ## Database (`database/`)
 
-`php database/migrate.php` applies every `NNN_*.sql` on every run. Each file is guarded (`CREATE TABLE IF NOT EXISTS`, or `ALTER`s gated on `information_schema`), and a failing statement is reported as `WARN` without stopping the run.
+`php database/migrate.php` applies pending `NNN_*.sql` files and records successful files in `schema_migrations`. A failed file is reported by name and results in a nonzero exit. See [Fresh database baseline](DEPLOYMENT.md#fresh-database-baseline) for the prerequisite schemas.
 
 1. `001`–`099`: base and reconciliation tables.
 2. The tenant pass: adds `tenant_id` to every business table that lacks it, widens the `document_sequences` primary key, and re-scopes natural unique keys to `(tenant_id, col)`.
 3. `100`+: feature schemas that extend those tables.
 
-Number a new migration below 100 only if the tenant pass must stamp a table it creates.
+Add schema changes in the next numbered migration. Make it idempotent where MySQL allows.
 
 `database/legacy/` holds scripts that were run by hand, including setup snapshots and a credential reset. The runner never reads them, and releases never ship them.
 
 ## Web app (`src/`)
 
-- `src/routes/<module>.tsx` declares a module's pages as `RouteDef`s (`path`, a lazy `element`, and optional `salesScope`). `src/routes/index.ts` collects them, and `App.tsx` renders them inside the dashboard layout. To add a page, edit only the module's route file.
-- `src/pages/<module>/` holds the pages: `dashboard`, `crm`, `delivery`, `finance`, `invoicing`, `growth`, `reports`, `sales`, `team`, `inventory`, `admin`, plus the `customer`, `employee` and `platform` portals. `Login`, `NotFound`, `Signup` and `Index` sit at the top of `src/pages/`.
-- `src/lib/api/` has one file per API area, all built on `client.ts`.
-- `src/routes/routes.test.ts` checks the registry: every path once, the exact page list, and which sales pages use the colleague view.
+- `src/routes/<module>.tsx` declares lazy pages and optional Sales scope. `src/routes/index.ts` collects these definitions for `App.tsx`. The app also serves `/login` and the unmatched-route page.
+- `src/pages/` has `admin`, `crm`, `dashboard`, `delivery`, `finance`, `growth`, `reports`, `sales` and `team`. Keep business-specific pieces beside their pages or in a matching module directory under `src/components/`.
+- `src/lib/api/` contains the API clients, which use `client.ts` for authentication, the GET cache and HTTP errors. Use `apiShape.ts` to normalize documented response shapes at the TypeScript boundary. For payments, the boundary accepts numbers and legacy DECIMAL strings for the amount. Mock responses are gated by `VITE_USE_MOCK_API=true`.
+- `src/routes/routes.test.ts` checks route uniqueness, the page registry and Sales colleague scope.
 
-### Page layout pattern
+### Apps in the frontend
 
-All pages use the same two-layer structure:
+The operations workspace and desktop Sales use `src/styles/enterprise.css`, activated by `html[data-ui="enterprise"]` through `src/lib/uiSkin.ts`. On phone widths, `/sales` and its children use `SalesLayout` and phone components, including the shared Sales finance screens. The phone `/login` route also uses the phone skin.
 
-1. **Wrapper** — `RecordListPage` (for list/overview pages) or `RecordDetailPage` (for single-record pages). Both are thin CSS wrappers (`record-list space-y-6` / `record-detail space-y-6`).
-2. **Header** — `PageHeader` from `@/components/PageHeader`: `{ title, subtitle?, action? }`. Always the first child inside the wrapper.
+### Shared UI
 
-Content inside the wrapper uses:
-- `Panel` — titled card with optional `flush` mode for full-bleed tables.
-- `SectionCard` — similar card with an optional icon; `bodyPadding=""` for flush tables.
+| Work | Components |
+|---|---|
+| Register | `RecordListPage`, `PageHeader` and `ListShell` with `useClientList`. Pass server-side filters to the existing API. Search and paginate the returned rows. Supply sort values that match the visible labels, amounts and dates. |
+| Custom table | `ListCard` for the heading, filters, scroll area and pager. The page owns custom rows, grouped totals and cell rendering. |
+| Detail | `RecordDetailPage` and `RecordProfileHeader` with breadcrumbs, record identity, facts and actions. Use `Panel` for content cards. Its flush option brings tables and lists to the card edges. |
+| Form | `RecordFormPage` and `FormSectionCard` for full forms. Use `Field` for labels and validation, and `SavingButton` for save. Short edits can use the same field and save conventions in dialogs. |
+| Pickers | `NativeSelect` or `RecordCombobox` for choices, `NativeSelect variant="chips"` for short single-choice fields, and `ComboboxWithAdd` for related records. Open the full shared form and select the ID returned by the API. |
+| Empty lists | Use `EmptyState` for an empty register, no filter matches with **Clear filters**, and a failed request with **Retry**. Add a create action where the register supports creation. |
 
-Sales pages add a third layer: `SalesLayout` is the outer shell, and `RecordListPage`/`RecordDetailPage` sits inside it. Sales list pages use a mobile-first card layout (`rounded-2xl border bg-card p-4 shadow-sm` cards) in addition to desktop tables.
+Shared layouts and workflow components live in `src/components/shared/`. Primitives live in `src/components/ui/`. Use the `@/` import alias. Desktop page headers provide back, primary and secondary action slots. Keep Export and other list-level actions in the overflow menu beside the main action. Keep phone layouts and their action branches intact when extending shared components.

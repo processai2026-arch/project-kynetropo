@@ -7,6 +7,18 @@
 // scripts/build-release.mjs).
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 if (preg_match('#^/api(/|$)#', $path)) {
+    if (getenv('KYNETROPO_QA') === '1') {
+        define('KYNETROPO_QA', true);
+        require_once __DIR__ . '/config/qa.php';
+        try {
+            define('QA_DATABASE_CONFIG', qaDatabaseConfig());
+        } catch (InvalidArgumentException) {
+            http_response_code(500);
+            header('Content-Type: application/json');
+            echo '{"success":false,"message":"Invalid local QA configuration"}';
+            return true;
+        }
+    }
     require __DIR__ . '/index.php';
     return true;
 }

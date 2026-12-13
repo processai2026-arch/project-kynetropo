@@ -116,7 +116,7 @@ function smoke_get(string $url, string $token): array
     $ctx = stream_context_create([
         'http' => [
             'method'          => 'GET',
-            'header'          => "Authorization: Bearer $token\r\nAccept: application/json\r\n",
+            'header'          => ($token === '' ? '' : "Authorization: Bearer $token\r\n") . "Accept: application/json\r\n",
             'timeout'         => 10,
             'ignore_errors'   => true,
         ],
@@ -144,6 +144,7 @@ function check(string $label, string $url, int $wantCode, string $token, bool &$
 }
 
 $f = false;
+check('GET /health (no auth)', $baseUrl . '/health', 200, '', $f);
 
 // ─── List endpoints ───────────────────────────────────────────────────────────
 

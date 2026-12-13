@@ -167,19 +167,6 @@ class AdminOpsAmcController
         Response::success(['message' => 'Deleted']);
     }
 
-    /**
-     * A Finance payment of $paymentId is being deleted: if it is an AMC's
-     * current payment, the AMC goes back to how it was before it was
-     * collected (or, for an older payment, that year is unpaid again).
-     */
-    public static function paymentRemoved(int $tenantId, int $paymentId, string $by = ''): void
-    {
-        $amc = Database::fetch('SELECT * FROM ops_amc_records WHERE payment_id = ? AND tenant_id = ? LIMIT 1', [$paymentId, $tenantId]);
-        $payment = Database::fetch('SELECT * FROM ops_payments WHERE id = ? AND tenant_id = ? LIMIT 1', [$paymentId, $tenantId]);
-        if (!$amc || !$payment) return;
-        OpsAmc::restoreBefore($tenantId, $amc, $payment, $by);
-    }
-
     private function inTransaction(callable $work): mixed
     {
         Database::beginTransaction();

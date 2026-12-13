@@ -1,3 +1,4 @@
+import { STATUS_TONES } from "@/lib/statusTones";
 /* eslint-disable react-refresh/only-export-components */
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -28,16 +29,16 @@ export const PRIORITY_OPTIONS = [
 ];
 
 const HEALTH_STYLES: Record<string, string> = {
-  green: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  yellow: "bg-amber-50 text-amber-600 border-amber-200",
-  red: "bg-red-50 text-red-600 border-red-200",
+  green: STATUS_TONES.success,
+  yellow: STATUS_TONES.warning,
+  red: STATUS_TONES.danger,
 };
 
 const PRIORITY_STYLES: Record<string, string> = {
-  low: "bg-gray-100 text-gray-500 border-gray-200",
-  medium: "bg-blue-50 text-blue-600 border-blue-200",
-  high: "bg-amber-50 text-amber-600 border-amber-200",
-  critical: "bg-red-50 text-red-600 border-red-200",
+  low: STATUS_TONES.neutral,
+  medium: STATUS_TONES.info,
+  high: STATUS_TONES.warning,
+  critical: STATUS_TONES.danger,
 };
 
 export function HealthBadge({ value }: { value: string | null | undefined }) {

@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Building2, FolderKanban, Mail, Phone, ShieldCheck, StickyNote, UserRound, UserCheck } from "lucide-react";
-import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/RecordFormPage";
-import { Field, NativeSelect } from "@/components/Field";
-import { SavingButton } from "@/components/SavingButton";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/shared/RecordFormPage";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { ActionBar, Loading, usePhoneApp } from "@/components/phone/PhoneKit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,8 @@ import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, yearAfter, type
 import type { SalesLead } from "@/types/sales";
 import { CLIENT_STAGES as CLIENT_STAGE_NAMES } from "@/pages/crm/components/crm";
 
+import { LoadError } from "@/components/shared/LoadError";
+import { useEditLoad } from "@/hooks/useEditLoad";
 import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Convert a lead into a customer (/sales/leads/:id/convert) — a page, not a
@@ -39,6 +41,8 @@ function PhoneSection({ title, children }: { title: string; children: ReactNode 
   );
 }
 
+const loadLead = async (id: number) => ({ data: await salesLeadsApi.get(id) });
+
 export default function SalesLeadConvert() {
   const { id } = useParams();
   const leadId = Number(id);
@@ -46,37 +50,34 @@ export default function SalesLeadConvert() {
   const { goBack } = useGoBack();
   const phone = usePhoneApp();
   const [lead, setLead] = useState<SalesLead | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<ConvertLeadBody>({});
   const [withProject, setWithProject] = useState(true);
   const [amc, setAmc] = useState<AmcDraft>(() => amcDraft(null));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    salesLeadsApi.get(leadId).then((l) => {
-      setLead(l);
-      setForm({
-        name: l.contact_person || l.name || l.company,
-        company: l.company ?? "",
-        phone: l.phone ?? "",
-        email: l.email ?? "",
-        // A YES lead tells the client record which chapter it came through.
-        source: l.source === "yes" ? `YES${l.source_chapter ? ` — ${l.source_chapter}` : ""}` : l.source || "sales_lead",
-        owner: l.assigned_to_name ?? "",
-        stage: "Onboarding",
-        health: "green",
-        notes: l.notes ?? "",
-        current_software: l.current_software ?? "",
-        switch_reason: l.switch_reason ?? "",
-        project_name: "",
-        project_quoted: undefined,
-        project_deadline: "",
-        project_priority: "medium",
-      });
-    }).catch((e) => toast.error(e instanceof Error ? e.message : "Could not load the lead"))
-      .finally(() => setLoading(false));
-  }, [leadId]);
+  const applyRecord = useCallback((l: Awaited<ReturnType<typeof salesLeadsApi.get>>) => {
+    setLead(l);
+    setForm({
+      name: l.contact_person || l.name || l.company,
+      company: l.company ?? "",
+      phone: l.phone ?? "",
+      email: l.email ?? "",
+      // A YES lead tells the client record which chapter it came through.
+      source: l.source === "yes" ? `YES${l.source_chapter ? ` — ${l.source_chapter}` : ""}` : l.source || "sales_lead",
+      owner: l.assigned_to_name ?? "",
+      stage: "Onboarding",
+      health: "green",
+      notes: l.notes ?? "",
+      current_software: l.current_software ?? "",
+      switch_reason: l.switch_reason ?? "",
+      project_name: "",
+      project_quoted: undefined,
+      project_deadline: "",
+      project_priority: "medium",
+    });
+  }, []);
+  const { ready, loading, error: loadError, retry } = useEditLoad(leadId, loadLead, applyRecord);
 
   // The leading icons come with the computer's form styles; the phone keeps plain boxes.
   const withIcon = (icon: LucideIcon, input: ReactNode) => (phone ? input : <IconInput icon={icon}>{input}</IconInput>);
@@ -94,6 +95,7 @@ export default function SalesLeadConvert() {
   };
 
   const save = async () => {
+    if (!ready || saving || converted) return;
     const local: Record<string, string> = {};
     if (!(form.name ?? "").trim()) local.name = "A customer name is required";
     if (withProject && !(form.project_name ?? "").trim()) local.project_name = "Name the project, or untick it";
@@ -213,7 +215,7 @@ export default function SalesLeadConvert() {
       <SalesLayout>
         <div className="space-y-3">
           <PageHeader title={title} subtitle={description} />
-          {loading ? <Loading /> : done ?? (
+          {loadError ? <LoadError message={loadError} retry={retry} /> : loading ? <Loading /> : done ?? (
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
               <PhoneSection title="Customer">{customer}</PhoneSection>
               <PhoneSection title="Why they came to us">{why}</PhoneSection>
@@ -238,11 +240,11 @@ export default function SalesLeadConvert() {
         backLabel="Lead"
         onBack={back}
         footer={done ? undefined : <>
-          <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label="Convert to client" savingLabel="Converting…" />
+          <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={!ready} label="Convert to client" savingLabel="Converting…" />
           <Button variant="outline" onClick={back}>Cancel</Button>
         </>}
       >
-        {loading ? <Loading /> : done ?? (
+        {loadError ? <LoadError message={loadError} retry={retry} /> : loading ? <Loading /> : done ?? (
           <FormLayout
             main={<>
               <FormSectionCard icon={UserRound} title="Customer" description="Check these — this becomes the record the project team works from">{customer}</FormSectionCard>

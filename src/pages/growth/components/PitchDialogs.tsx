@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ActionDialog } from "@/components/ActionDialog";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { opsPitchesApi } from "@/lib/api/ops";
 import type { OpsPitch } from "@/types/ops";
 
@@ -23,7 +23,7 @@ export const inr = (n: number | null | undefined) => "₹" + Math.round(Number(n
 export function RoiText({ roi, className = "" }: { roi: number | null | undefined; className?: string }) {
   if (roi == null) return <span className={className}>—</span>;
   return (
-    <span className={`font-medium ${roi >= 0 ? "text-emerald-700" : "text-red-600"} ${className}`}>
+    <span className={`font-medium ${roi >= 0 ? "text-success-foreground" : "text-danger-foreground"} ${className}`}>
       {roi >= 0 ? "+" : ""}{roi}%
     </span>
   );

@@ -65,7 +65,7 @@ export function ChallengeTimer({
       className={cn(
         "font-mono tabular-nums tracking-tight",
         size === "lg" ? "text-3xl font-semibold" : "text-sm font-medium",
-        remaining <= 0 ? "text-muted-foreground" : urgent ? "text-[#FF5A1F]" : "text-foreground",
+        remaining <= 0 ? "text-muted-foreground" : urgent ? "text-warning-foreground phone-skin:text-[#FF5A1F]" : "text-foreground",
         className,
       )}
       // Announced politely rather than on every tick.

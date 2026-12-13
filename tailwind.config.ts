@@ -1,5 +1,12 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 import tailwindcssAnimate from "tailwindcss-animate";
+
+const tone = (name: string) => ({
+  foreground: 'hsl(var(--' + name + '-foreground) / <alpha-value>)',
+  surface: 'hsl(var(--' + name + '-surface) / <alpha-value>)',
+  border: 'hsl(var(--' + name + '-border) / <alpha-value>)',
+});
 
 export default {
   darkMode: ["class"],
@@ -19,18 +26,18 @@ export default {
       },
       colors: {
         ink: {
-          DEFAULT: "#0f1729",
-          deep: "#0f1729",
+          DEFAULT: "var(--color-ink)",
+          deep: "var(--color-ink-deep)",
         },
         sky: {
-          DEFAULT: "#2ea0da",
-          dark: "#1f7fb3",
-          light: "#6cc3ec",
+          DEFAULT: "var(--color-sky)",
+          dark: "var(--color-sky-dark)",
+          light: "var(--color-sky-light)",
         },
-        flare: "#ff1f5a",
+        flare: "var(--color-flare)",
         surface: {
-          DEFAULT: "#ffffff",
-          tint: "#f3f8fc",
+          DEFAULT: "var(--color-surface)",
+          tint: "var(--color-surface-tint)",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -80,15 +87,19 @@ export default {
           "primary-icon": "hsl(var(--sidebar-primary-icon))",
           muted: "hsl(var(--sidebar-muted))",
         },
-        status: {
-          delivered: "hsl(var(--status-delivered))",
-          processing: "hsl(var(--status-processing))",
-          shipped: "hsl(var(--status-shipped))",
-          pending: "hsl(var(--status-pending))",
-          confirmed: "hsl(var(--status-confirmed))",
-          "out-for-delivery": "hsl(var(--status-out-for-delivery))",
-          cancelled: "hsl(var(--status-cancelled))",
-          returned: "hsl(var(--status-returned))",
+        success: tone("success"),
+        warning: tone("warning"),
+        danger: tone("danger"),
+        info: tone("info"),
+        neutral: tone("neutral"),
+        brand: tone("brand"),
+        "accent-violet": tone("accent-violet"),
+        "accent-teal": tone("accent-teal"),
+        "accent-indigo": tone("accent-indigo"),
+        "accent-orange": tone("accent-orange"),
+        chart: {
+          income: "hsl(var(--chart-income) / <alpha-value>)",
+          expense: "hsl(var(--chart-expense) / <alpha-value>)",
         },
       },
       borderRadius: {
@@ -123,5 +134,11 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    plugin(({ addVariant }) => {
+      addVariant("phone-skin", "html:not([data-ui=enterprise]) &");
+      addVariant("enterprise", "html[data-ui=enterprise] &");
+    }),
+  ],
 } satisfies Config;

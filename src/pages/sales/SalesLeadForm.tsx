@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Building2, CalendarClock, List, Mail, Megaphone, Phone, StickyNote, UserPlus, UserRound, Workflow } from "lucide-react";
-import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/RecordFormPage";
-import { Field } from "@/components/Field";
-import { SavingButton } from "@/components/SavingButton";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/shared/RecordFormPage";
+import { Field } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { ActionBar, Loading, usePhoneApp } from "@/components/phone/PhoneKit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,8 @@ import { useTeamMembers, namesakeHint } from "@/hooks/useTeamMembers";
 import { PersonSelect, QuickDates, dateAhead } from "@/components/sales/FollowupBits";
 import type { LeadStatus, LeadTemperature, SalesLead } from "@/types/sales";
 
+import { LoadError } from "@/components/shared/LoadError";
+import { useEditLoad } from "@/hooks/useEditLoad";
 import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Add a lead (/sales/leads/new) or edit one (/sales/leads/:id/edit) — a page,
@@ -73,6 +75,8 @@ function PhoneSection({ title, children }: { title: string; children: ReactNode 
   );
 }
 
+const loadLead = async (id: number) => ({ data: await salesLeadsApi.get(id) });
+
 export default function SalesLeadForm() {
   const { id } = useParams();
   const editingId = id ? Number(id) : null;
@@ -85,34 +89,30 @@ export default function SalesLeadForm() {
   const [lead, setLead] = useState<SalesLead | null>(null);
   const [form, setForm] = useState(() => ({ ...EMPTY, acquired_on: today() }));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(!!editingId);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!editingId) return;
-    salesLeadsApi.get(editingId).then((l) => {
-      setLead(l);
-      setForm({
-        name: l.name ?? "",
-        company: l.company ?? "",
-        contact_person: l.contact_person ?? "",
-        phone: l.phone ?? "",
-        email: l.email ?? "",
-        source: l.source ?? "",
-        source_chapter: l.source_chapter ?? "",
-        source_pitch_id: l.source_pitch_id ? String(l.source_pitch_id) : "",
-        temperature: l.temperature ?? "warm",
-        status: l.status ?? "new",
-        notes: l.notes ?? "",
-        assigned_to: l.assigned_to ? String(l.assigned_to) : "",
-        acquired_on: l.acquired_on ?? "",
-        current_software: l.current_software ?? "",
-        switch_reason: l.switch_reason ?? "",
-        followup_date: "", followup_time: "", followup_purpose: "", followup_assigned_to: "",
-      });
-    }).catch((e) => toast.error(e instanceof Error ? e.message : "Could not load the lead"))
-      .finally(() => setLoading(false));
-  }, [editingId]);
+  const applyRecord = useCallback((l: Awaited<ReturnType<typeof loadLead>>["data"]) => {
+    setLead(l);
+    setForm({
+      name: l.name ?? "",
+      company: l.company ?? "",
+      contact_person: l.contact_person ?? "",
+      phone: l.phone ?? "",
+      email: l.email ?? "",
+      source: l.source ?? "",
+      source_chapter: l.source_chapter ?? "",
+      source_pitch_id: l.source_pitch_id ? String(l.source_pitch_id) : "",
+      temperature: l.temperature ?? "warm",
+      status: l.status ?? "new",
+      notes: l.notes ?? "",
+      assigned_to: l.assigned_to ? String(l.assigned_to) : "",
+      acquired_on: l.acquired_on ?? "",
+      current_software: l.current_software ?? "",
+      switch_reason: l.switch_reason ?? "",
+      followup_date: "", followup_time: "", followup_purpose: "", followup_assigned_to: "",
+    });
+  }, []);
+  const { ready, loading, error: loadError, retry } = useEditLoad(editingId, loadLead, applyRecord);
 
   // The leading icons come with the computer's form styles; the phone keeps plain boxes.
   const withIcon = (icon: LucideIcon, input: ReactNode) => (phone ? input : <IconInput icon={icon}>{input}</IconInput>);
@@ -121,6 +121,7 @@ export default function SalesLeadForm() {
   const back = () => goBack(editingId ? `/sales/leads/${editingId}` : "/sales/leads");
 
   const save = async () => {
+    if (!ready || saving) return;
     const local: Record<string, string> = {};
     if (form.name.trim().length < 2) local.name = "Lead name is required";
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) local.email = "That email address does not look right";
@@ -290,7 +291,7 @@ export default function SalesLeadForm() {
       <SalesLayout>
         <div className="space-y-3">
           <PageHeader title={title} subtitle={editingId ? lead?.lead_code ?? undefined : "Someone who may become a customer"} />
-          {loading ? <Loading /> : (
+          {loadError ? <LoadError message={loadError} retry={retry} /> : loading ? <Loading /> : (
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
               <PhoneSection title="Who">{who}</PhoneSection>
               <PhoneSection title="Where they came from">{source}</PhoneSection>
@@ -317,11 +318,11 @@ export default function SalesLeadForm() {
         onBack={back}
         actions={<Button variant="outline" onClick={() => goUp("/sales/leads")}><List className="h-4 w-4" /> View leads</Button>}
         footer={<>
-          <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={label} />
+          <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={!ready} label={label} />
           <Button variant="outline" onClick={back}>Cancel</Button>
         </>}
       >
-        <FormLayout
+        {loadError ? <LoadError message={loadError} retry={retry} /> : <FormLayout
           main={<>
             <FormSectionCard icon={UserRound} title="Lead" description="Who they are and how to reach them">{who}</FormSectionCard>
             <FormSectionCard icon={StickyNote} tone="violet" title="Why they came to us" description="Carried over to the client when the lead is converted">{why}</FormSectionCard>
@@ -331,7 +332,7 @@ export default function SalesLeadForm() {
             {pipeline && <FormSectionCard icon={Workflow} tone="cyan" title="Pipeline" description="Stage and who is handling it">{pipeline}</FormSectionCard>}
             {firstFollowup && <FormSectionCard icon={CalendarClock} tone="green" title="First follow-up" description="Optional — when, and who calls them">{firstFollowup}</FormSectionCard>}
           </>}
-        />
+        />}
       </RecordFormPage>
     </SalesLayout>
   );

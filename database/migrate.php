@@ -5,7 +5,7 @@ declare(strict_types=1);
  *
  *   php database/migrate.php
  *
- * Applies every database/NNN_*.sql in number order, on every run:
+ * Bootstraps the migration history, then applies pending NNN_*.sql files:
  *   001–099  base and reconciliation tables that must exist BEFORE the tenant pass
  *   (tenant pass) adds `tenant_id INT NOT NULL DEFAULT 1` (+ index) to every
  *            business table missing it (existing rows backfill to the founding
@@ -14,16 +14,16 @@ declare(strict_types=1);
  *            UNIQUE keys to (tenant_id, col)
  *   100+     feature schemas that extend those tables
  *
- * Every file is guarded (CREATE TABLE IF NOT EXISTS / information_schema-gated
- * ALTERs), so re-running is safe; a file that fails is reported as WARN and the
- * run continues. To add a migration, add the next free number — below 100 only
- * if the tenant pass must stamp a table it creates.
+ * Record a file only after every statement succeeds. Keep SQL re-runnable
+ * because MySQL DDL can commit before a later statement in the same file fails.
+ * Add new migrations at the next free number.
  *
  * database/legacy/ holds scripts that were run by hand (setup snapshots, one-off
  * fixes, credential resets). This runner never touches them.
  *
  * Credentials: DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASS from the
  * environment, else from the project-root .env (the file the API reads).
+ * Use --env-only with an explicit DB_NAME to run without reading that file.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -32,8 +32,13 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $env = [];
+$envOnly = in_array('--env-only', $argv, true);
+if ($envOnly && !getenv('DB_NAME')) {
+    fwrite(STDERR, "[migrate] --env-only requires DB_NAME\n");
+    exit(1);
+}
 $envFile = dirname(__DIR__) . '/.env';
-if (is_file($envFile)) {
+if (!$envOnly && is_file($envFile)) {
     foreach (file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
         $line = trim($line);
         if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) continue;
@@ -41,7 +46,11 @@ if (is_file($envFile)) {
         $env[$k] = trim($v, "\"'");
     }
 }
-$cfg = fn(string $k, string $d) => (getenv($k) !== false && getenv($k) !== '') ? (string)getenv($k) : (($env[$k] ?? '') !== '' ? $env[$k] : $d);
+$cfg = function (string $key, string $default) use ($env, $envOnly): string {
+    $value = getenv($key);
+    if ($value !== false && ($envOnly || $value !== '')) return $value;
+    return ($env[$key] ?? '') !== '' ? $env[$key] : $default;
+};
 
 $host = $cfg('DB_HOST', '127.0.0.1');
 $port = (int)$cfg('DB_PORT', '3306');
@@ -52,7 +61,7 @@ $pass = $cfg('DB_PASS', '');
 // Tables that stay GLOBAL (never tenant-scoped) — must match TenantScope::GLOBAL_TABLES
 // plus auth/session plumbing. We simply skip adding tenant_id to these.
 $GLOBAL_TABLES = [
-    'revoked_tokens', 'refresh_tokens', 'rate_limits', 'password_resets',
+    'revoked_tokens', 'refresh_tokens', 'rate_limits', 'password_resets', 'push_reminder_log',
     'otp_verifications', 'migrations', 'schema_migrations',
     // control-plane tables never live in the app DB, but guard anyway:
     'plans', 'tenants', 'tenant_connections', 'subscriptions',
@@ -83,23 +92,73 @@ function connect(string $host, int $port, string $name, string $user, string $pa
  */
 function applySchema(PDO $pdo, string $path): void
 {
-    $file = basename($path);
-    $sql = (string) file_get_contents($path);
-    if (trim($sql) === '') return;
-    try {
+    $sql = file_get_contents($path);
+    if ($sql === false) throw new RuntimeException('Could not read SQL file');
+    if (trim($sql) !== '') {
         $stmt = $pdo->query($sql);
-        if ($stmt !== false) { do { /* drain result sets */ } while ($stmt->nextRowset()); }
-        fwrite(STDOUT, "[migrate] applied $file\n");
-    } catch (Throwable $e) {
-        fwrite(STDERR, "[migrate] WARN $file: {$e->getMessage()}\n");
+        while ($stmt->nextRowset()) { /* Drain result sets and surface errors in later statements. */ }
     }
+}
+
+function applyPending(PDO $pdo, array $files): bool
+{
+    $check = $pdo->prepare('SELECT 1 FROM schema_migrations WHERE migration = ?');
+    $record = $pdo->prepare('INSERT INTO schema_migrations (migration) VALUES (?)');
+    $failed = [];
+    foreach ($files as $path) {
+        $file = basename($path);
+        try {
+            $check->execute([$file]);
+            $applied = $check->fetchColumn();
+            $check->closeCursor();
+            if ($applied) {
+                fwrite(STDOUT, "[migrate] skipped $file (already applied)\n");
+                continue;
+            }
+            applySchema($pdo, $path);
+            $record->execute([$file]);
+            fwrite(STDOUT, "[migrate] applied $file\n");
+        } catch (Throwable $e) {
+            $failed[] = $file;
+            fwrite(STDERR, "[migrate] FAILED $file: {$e->getMessage()}\n");
+        }
+    }
+    if ($failed) fwrite(STDERR, '[migrate] failed files: ' . implode(', ', $failed) . "\n");
+    return !$failed;
 }
 
 $pdo = connect($host, $port, $name, $user, $pass);
 fwrite(STDOUT, "[migrate] connected to $name@$host\n");
 
+$lock = $pdo->query("SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':kynetropo-migrate'), 256), 0)")->fetchColumn();
+if ((int)$lock !== 1) {
+    fwrite(STDERR, "[migrate] could not acquire migration lock\n");
+    exit(1);
+}
+
+$historyFile = '144_create_schema_migrations.sql';
+try {
+    $historyExists = $pdo->query(
+        "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations'"
+    )->fetchColumn();
+    if (!$historyExists) {
+        applySchema($pdo, __DIR__ . '/' . $historyFile);
+        $pdo->prepare('INSERT INTO schema_migrations (migration) VALUES (?)')->execute([$historyFile]);
+        fwrite(STDOUT, "[migrate] applied $historyFile (migration history)\n");
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, "[migrate] FAILED $historyFile: {$e->getMessage()}\n");
+    exit(1);
+}
+
 $files = glob(__DIR__ . '/[0-9][0-9][0-9]_*.sql') ?: [];
 sort($files, SORT_STRING);
+// 124 positions quoted_amount after a previously hand-added column. Install
+// the reconciliation after the Sales tables exist and before 124 on fresh DBs.
+$reconciliation = __DIR__ . '/145_reconcile_ops_and_sales_columns.sql';
+$files = array_values(array_diff($files, [$reconciliation]));
+$quotedAmount = array_search(__DIR__ . '/124_add_lead_quoted_amount.sql', $files, true);
+array_splice($files, $quotedAmount, 0, [$reconciliation]);
 $beforeTenant = array_filter($files, fn($f) => (int)substr(basename($f), 0, 3) < 100);
 $afterTenant  = array_filter($files, fn($f) => (int)substr(basename($f), 0, 3) >= 100);
 
@@ -108,7 +167,7 @@ $afterTenant  = array_filter($files, fn($f) => (int)substr(basename($f), 0, 3) >
 // seed dump, so they come first; then the historically hand-run reconciliation
 // schemas, in dependency order (attachments and document sequences precede
 // sales billing, column additions precede their indexes).
-foreach ($beforeTenant as $path) applySchema($pdo, $path);
+if (!applyPending($pdo, $beforeTenant)) exit(1);
 
 // ── Tenant pass ──────────────────────────────────────────────────────────────
 /** All base tables in this schema. */
@@ -220,6 +279,6 @@ foreach ($naturalKeys as $table => $col) {
 // Module tables/columns that are NOT in the base seed dump and extend the
 // tables above (the sales add_* files run after 118_create_sales_module.sql,
 // which creates the tables they alter).
-foreach ($afterTenant as $path) applySchema($pdo, $path);
+if (!applyPending($pdo, $afterTenant)) exit(1);
 
 fwrite(STDOUT, "[migrate] complete.\n");

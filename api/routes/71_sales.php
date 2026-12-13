@@ -114,6 +114,7 @@ $router->post('/admin/push/subscribe',                   [AdminPushController::c
 $router->post('/admin/push/unsubscribe',                 [AdminPushController::class, 'unsubscribe'],            'admin');
 $router->post('/admin/push/test',                        [AdminPushController::class, 'test'],                   'admin');
 
+$router->get('/admin/sales/mentions',                    [AdminSalesMentionController::class, 'index'],          'admin');
 $router->post('/admin/sales/mentions/read',              [AdminSalesMentionController::class, 'read'],           'admin');
 
 $router->get('/admin/sales/comments',                    [AdminSalesCommentController::class, 'index'],          'admin');

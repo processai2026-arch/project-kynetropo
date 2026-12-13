@@ -13,6 +13,9 @@
     "release": "node scripts/build-release.mjs",
     "api:serve": "php -S 127.0.0.1:8020 -t api api/router.php",
     "db:migrate": "php database/migrate.php",
+    "qa:db": "php scripts/qa/setup_db.php",
+    "qa:contract": "php scripts/qa/contract.php",
+    "qa:all": "npm run typecheck && npm run lint && npm test && php scripts/qa/php_lint.php && php scripts/verify-classes.php && npm run qa:contract",
     "test": "vitest run",
     "test:watch": "vitest"
   },

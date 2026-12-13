@@ -15,10 +15,9 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Add other income (income = null), or change or delete one; shut when
  * income is undefined.
  */
-export function OtherIncomeDialog({ income, onOpenChange, onSaved }: {
+export function OtherIncomeDialog({ income, onOpenChange }: {
   income: OpsOtherIncome | null | undefined;
   onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
 }) {
   const [form, setForm] = useState({ date: today(), amount: "", source: "", notes: "" });
   const [saving, setSaving] = useState(false);
@@ -46,7 +45,6 @@ export function OtherIncomeDialog({ income, onOpenChange, onSaved }: {
       else await opsFinanceApi.addOtherIncome(body);
       toast.success(income ? "Income updated" : "Income added");
       onOpenChange(false);
-      onSaved();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Could not save"); }
     finally { setSaving(false); }
   };
@@ -58,7 +56,6 @@ export function OtherIncomeDialog({ income, onOpenChange, onSaved }: {
       await opsFinanceApi.deleteOtherIncome(income.id);
       toast.success("Income deleted");
       onOpenChange(false);
-      onSaved();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Could not delete"); }
     finally { setSaving(false); }
   };

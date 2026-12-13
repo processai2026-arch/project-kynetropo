@@ -1,3 +1,4 @@
+import { SectionLoader } from "@/components/ui/loader";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -226,7 +227,7 @@ export function MeetingFormDialog({
           <div className="space-y-1.5">
             <Label>Who from our team is going</Label>
             {people.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Loading people…</p>
+              <><p className="text-xs text-muted-foreground hidden phone-skin:block">Loading people…</p><SectionLoader className="min-h-10 py-0 phone-skin:hidden" /></>
             ) : (
               <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border p-2">
                 {people.map((p) => (

@@ -31,6 +31,9 @@ api/backups/
 deploy/
 api/run_migrate.php
 
+# Local QA server data and logs
+.qa-runtime/
+
 # OS / editor
 .DS_Store
 Thumbs.db

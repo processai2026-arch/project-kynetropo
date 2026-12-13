@@ -4,13 +4,13 @@ import {
   CalendarClock, CalendarDays, FileText, FolderKanban, IndianRupee, Pencil, Phone, RotateCcw, ShieldCheck, StickyNote,
   Trash2, Users, Wallet,
 } from "lucide-react";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader, ProfileLinkCard } from "@/components/RecordProfileHeader";
-import { DetailStats, DetailWorkspace } from "@/components/DetailStats";
-import { StatCard } from "@/components/StatCard";
-import { DetailTabs } from "@/components/DetailTabs";
-import { SectionCard } from "@/components/SectionCard";
-import { ActionDialog } from "@/components/ActionDialog";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader, ProfileLinkCard } from "@/components/shared/RecordProfileHeader";
+import { DetailStats, DetailWorkspace } from "@/components/shared/DetailStats";
+import { StatCard } from "@/components/shared/StatCard";
+import { DetailTabs } from "@/components/shared/DetailTabs";
+import { Panel } from "@/components/shared/Panel";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/hooks/useLoad";
 import { useUrlTab } from "@/hooks/useUrlTab";
@@ -89,29 +89,29 @@ export default function AmcDetail() {
               { value: "payments", label: "Payments", icon: Wallet, count: payments.length },
             ]} />
             {tab === "overview" && (
-              <SectionCard icon={ShieldCheck} title="Contract">
+              <Panel icon={ShieldCheck} title="Contract">
                 <AmcContractTable amc={a} />
-              </SectionCard>
+              </Panel>
             )}
             {tab === "price" && (
-              <SectionCard icon={IndianRupee} title="Price a year" subtitle="Base, plus what extra users and storage add" bodyPadding="">
+              <Panel icon={IndianRupee} title="Price a year" subtitle="Base, plus what extra users and storage add" flush>
                 <AmcPriceTable amc={a} />
-              </SectionCard>
+              </Panel>
             )}
             {tab === "payments" && (
-              <SectionCard icon={Wallet} title={`Payments (${payments.length})`} subtitle="Each year's AMC payment — the latest can be reverted" bodyPadding="">
+              <Panel icon={Wallet} title={`Payments (${payments.length})`} subtitle="Each year's AMC payment — the latest can be reverted" flush>
                 <AmcPaymentsTable payments={payments} onRevert={setReverting} />
-              </SectionCard>
+              </Panel>
             )}
           </>}
           side={<>
-            <SectionCard icon={StickyNote} title="How it works">
+            <Panel icon={StickyNote} title="How it works">
               <ul className="list-disc space-y-1.5 pl-4 text-sm text-muted-foreground">
                 <li><b className="text-card-foreground">Collect</b> records the payment in Finance. Once this year is paid, the next collection renews it for another year.</li>
                 <li><b className="text-card-foreground">Revert</b> undoes the latest collection: the payment leaves Finance and the AMC's year and due date go back.</li>
                 <li>AMC money is never part of the project's quoted amount or balance.</li>
               </ul>
-            </SectionCard>
+            </Panel>
           </>}
         />
       )}

@@ -1,3 +1,4 @@
+import { SectionLoader } from "@/components/ui/loader";
 import { useEffect, useState } from "react";
 import { CalendarClock, CalendarPlus, Phone, Plus, Search, Trophy, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ function SubjectPicker({
       </div>
       <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border p-1">
         {loading ? (
-          <p className="p-3 text-sm text-muted-foreground">Loading…</p>
+          <><p className="p-3 text-sm text-muted-foreground hidden phone-skin:block">Loading…</p><SectionLoader className="min-h-10 py-0 phone-skin:hidden" /></>
         ) : rows.length === 0 ? (
           <p className="p-3 text-sm text-muted-foreground">
             {query
@@ -254,7 +255,7 @@ function LeadPicker({
       </div>
       <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border p-1">
         {loading ? (
-          <p className="p-3 text-sm text-muted-foreground">Loading leads…</p>
+          <><p className="p-3 text-sm text-muted-foreground hidden phone-skin:block">Loading leads…</p><SectionLoader className="min-h-10 py-0 phone-skin:hidden" /></>
         ) : filtered.length === 0 ? (
           <p className="p-3 text-sm text-muted-foreground">
             {leads.length === 0 ? "No leads yet — create one first." : "No leads match that search."}
@@ -662,7 +663,7 @@ export function SalesQuickAdd({ onCreated }: { onCreated?: () => void }) {
             <div className="space-y-2">
               <Label>Challenging who?</Label>
               {people.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Loading people…</p>
+                <><p className="text-xs text-muted-foreground hidden phone-skin:block">Loading people…</p><SectionLoader className="min-h-10 py-0 phone-skin:hidden" /></>
               ) : (
                 <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border p-2">
                   {people.map((p) => (

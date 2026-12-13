@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, FolderKanban, Pencil, Phone, Plus, Trash2 } from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
-import { RecordListPage } from "@/components/RecordListPage";
-import { ListShell, type Column } from "@/components/ListShell";
-import { NameCell, IconCell } from "@/components/ListCells";
-import { NativeSelect } from "@/components/Field";
-import { ActionDialog } from "@/components/ActionDialog";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { IconCell, ListText, NameCell } from "@/components/shared/ListCells";
+import { NativeSelect } from "@/components/shared/Field";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { useClientList } from "@/hooks/useClientList";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { opsClientsApi, opsProjectsApi } from "@/lib/api/ops";
 import type { OpsClient, OpsProject } from "@/types/ops";
 import { CLIENT_STAGES, CodeText, HEALTH_OPTIONS, HealthBadge } from "./components/crm";
@@ -54,7 +54,7 @@ export default function Clients() {
     { key: "code", label: "Client ID", sortKey: "code", render: (c) => <CodeText code={c.client_code} /> },
     { key: "name", label: "Client", sortKey: "name", render: (c) => <NameCell id={c.id} name={c.name} sub={c.company || undefined} /> },
     { key: "contact", label: "Contact", render: (c) => <IconCell icon={Phone} primary={c.phone || "—"} /> },
-    { key: "stage", label: "Stage", sortKey: "stage", render: (c) => <span className="text-xs">{c.stage}</span> },
+    { key: "stage", label: "Stage", sortKey: "stage", truncate: true, className: "text-xs", render: (c) => c.stage },
     { key: "health", label: "Health", render: (c) => <HealthBadge value={c.health} /> },
     {
       key: "projects", label: "Projects",
@@ -66,7 +66,7 @@ export default function Clients() {
             {mapped.slice(0, 2).map((p) => (
               <Link key={p.id} to={`/projects/${p.id}`} className="inline-flex items-center gap-1 text-primary hover:underline">
                 <FolderKanban className="h-3 w-3 shrink-0" />
-                <span className="font-mono">{p.project_code}</span> {p.name}
+                <span className="font-mono">{p.project_code}</span> <ListText text={p.name} />
               </Link>
             ))}
             {mapped.length > 2 && <span className="text-muted-foreground">+{mapped.length - 2} more</span>}
@@ -74,26 +74,25 @@ export default function Clients() {
         );
       },
     },
-    { key: "owner", label: "Handled by", sortKey: "owner", render: (c) => c.owner || "—" },
+    { key: "owner", label: "Handled by", sortKey: "owner", truncate: true, render: (c) => c.owner || "—" },
     { key: "followup", label: "Next follow-up", sortKey: "followup", render: (c) => c.next_followup ?? "—" },
     { key: "last", label: "Last contact", sortKey: "contact", render: (c) => (c.days_since_contact != null ? `${c.days_since_contact}d ago` : "—") },
   ];
 
-  const total = list.pagination?.total;
   const removingProjects = removing ? projectsByClient[removing.id] ?? [] : [];
 
   return (
     <RecordListPage>
       <PageHeader
         title="Clients"
-        subtitle={total !== undefined ? `${total} client${total === 1 ? "" : "s"}${list.isFiltered ? " matching" : ""}` : undefined}
+        subtitle={listSubtitle(list, "client")}
         action={<Button onClick={() => navigate("/clients/new")}><Plus className="h-4 w-4" /> New client</Button>}
       />
       <ListShell
         list={list}
         columns={columns}
         searchPlaceholder="Client ID, name, company, phone…"
-        itemLabel="clients"
+        itemLabel="client"
         rowHref={(c) => `/clients/${c.id}`}
         rowLabel={(c) => c.name}
         empty="No clients match"

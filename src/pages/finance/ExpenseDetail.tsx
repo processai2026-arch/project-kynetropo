@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, FolderKanban, IndianRupee, Megaphone, Pencil, Receipt, StickyNote, Tag, Trash2, UserRound } from "lucide-react";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader } from "@/components/RecordProfileHeader";
-import { DetailTabs } from "@/components/DetailTabs";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader } from "@/components/shared/RecordProfileHeader";
+import { DetailTabs } from "@/components/shared/DetailTabs";
 import { ScrollableX } from "@/components/ui/scrollable-x";
-import { SectionCard } from "@/components/SectionCard";
-import { ActionDialog } from "@/components/ActionDialog";
+import { Panel } from "@/components/shared/Panel";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/hooks/useLoad";
 import { useUrlTab } from "@/hooks/useUrlTab";
@@ -43,7 +43,7 @@ export default function ExpenseDetail() {
 
   const others = (sameCategory ?? []).filter((x) => x.id !== e?.id);
   const rows: [string, React.ReactNode][] = e ? [
-    ["Amount", <span className="font-semibold text-red-600">{rupees(e.amount)}</span>],
+    ["Amount", <span className="font-semibold text-danger-foreground phone-skin:text-red-600">{rupees(e.amount)}</span>],
     ["Date", formatDate(e.date)],
     ["Time", timeLabel(e.time) || "—"],
     ["Category", categoryLabel(e.category)],
@@ -134,25 +134,25 @@ export default function ExpenseDetail() {
           ]} />
 
           {tab === "expense" && (
-            <SectionCard icon={IndianRupee} title="Expense">
+            <Panel sectionStyle icon={IndianRupee} title="Expense">
               <table className="w-full text-sm"><tbody>
                 {rows.map(([k, v]) => (
                   <tr key={k}><th scope="row" className="w-40 text-left font-normal text-muted-foreground">{k}</th><td>{v}</td></tr>
                 ))}
               </tbody></table>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "notes" && (
-            <SectionCard icon={StickyNote} title="Notes"
-              headerAction={<Button size="sm" variant="outline" onClick={() => navigate(`${base}/${e.id}/edit`)}><Pencil className="h-4 w-4" /> Edit notes</Button>}>
+            <Panel sectionStyle icon={StickyNote} title="Notes"
+              actions={<Button size="sm" variant="outline" onClick={() => navigate(`${base}/${e.id}/edit`)}><Pencil className="h-4 w-4" /> Edit notes</Button>}>
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">{e.notes || "No notes."}</p>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "category" && (
-            <SectionCard icon={Tag} title={`${categoryLabel(e.category)} — other expenses`}
-              subtitle={`${others.length} more, ${rupees(others.reduce((t, x) => t + Number(x.amount), 0))} in all`} bodyPadding="">
+            <Panel sectionStyle icon={Tag} title={`${categoryLabel(e.category)} — other expenses`}
+              subtitle={`${others.length} more, ${rupees(others.reduce((t, x) => t + Number(x.amount), 0))} in all`} flush>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr>
@@ -165,13 +165,13 @@ export default function ExpenseDetail() {
                         <td className="whitespace-nowrap">{formatDate(x.date)}</td>
                         <td>{x.description || "—"}</td>
                         <td className="text-muted-foreground">{x.project_name ?? x.pitch_name ?? "—"}</td>
-                        <td className="text-right font-medium tabular-nums text-red-600">{rupees(x.amount)}</td>
+                        <td className="text-right font-medium tabular-nums text-danger-foreground phone-skin:text-red-600">{rupees(x.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
         </div>
       )}

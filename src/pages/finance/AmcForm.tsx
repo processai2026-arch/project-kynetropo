@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { FolderKanban, List, ShieldCheck } from "lucide-react";
-import { RecordFormPage, FormLayout, FormSectionCard } from "@/components/RecordFormPage";
-import { Field, NativeSelect } from "@/components/Field";
-import { SavingButton } from "@/components/SavingButton";
+import { RecordFormPage, FormLayout, FormSectionCard } from "@/components/shared/RecordFormPage";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { opsAmcApi, opsClientsApi, opsProjectsApi } from "@/lib/api/ops";
@@ -13,6 +14,8 @@ import { rupees } from "@/pages/crm/components/crm";
 import type { OpsAmcRecord, OpsClient, OpsProject } from "@/types/ops";
 import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, draftBreakdown, type AmcDraft } from "./components/AmcDialogs";
 
+import { LoadError } from "@/components/shared/LoadError";
+import { useEditLoad } from "@/hooks/useEditLoad";
 import { useGoBack } from "@/hooks/useGoBack";
 /**
  * Add an AMC (/amc/new, ?project_id= for a project's) or edit one
@@ -34,7 +37,6 @@ export default function AmcForm() {
   const [projects, setProjects] = useState<OpsProject[]>([]);
   const [clientId, setClientId] = useState("");
   const [projectId, setProjectId] = useState(params.get("project_id") ?? "");
-  const [loading, setLoading] = useState(!!editingId);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -49,15 +51,13 @@ export default function AmcForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingId]);
 
-  useEffect(() => {
-    if (!editingId) return;
-    opsAmcApi.get(editingId).then((r) => {
-      setAmc(r.data);
-      setDraft(amcDraft(r.data));
-      setClientId(String(r.data.client_id));
-      setProjectId(String(r.data.project_id));
-    }).catch((e) => toast.error(errorMessage(e))).finally(() => setLoading(false));
-  }, [editingId]);
+  const applyRecord = useCallback((record: Awaited<ReturnType<typeof opsAmcApi.get>>["data"]) => {
+    setAmc(record);
+    setDraft(amcDraft(record));
+    setClientId(String(record.client_id));
+    setProjectId(String(record.project_id));
+  }, []);
+  const { ready, loading, error: loadError, retry } = useEditLoad(editingId, opsAmcApi.get, applyRecord);
 
   const removing = !!editingId && draft.plan === "none";
   const problem = amcDraftProblem(draft) ?? (!projectId ? "Choose the project" : null);
@@ -72,6 +72,7 @@ export default function AmcForm() {
   };
 
   const save = async () => {
+    if (!ready || saving) return;
     if (problem) { toast.error(problem); return; }
     setSaving(true);
     try {
@@ -101,22 +102,25 @@ export default function AmcForm() {
       onBack={() => goBack(back || (editingId ? `/amc/${editingId}` : "/amc"))}
       actions={<Button variant="outline" onClick={() => goUp("/amc")}><List className="h-4 w-4" /> View AMCs</Button>}
       footer={<>
-        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading || problem !== null}
+        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={!ready || problem !== null}
           label={removing ? "Remove AMC" : editingId ? "Save AMC" : "Add AMC"} />
         <Button variant="outline" onClick={() => goBack(back || (editingId ? `/amc/${editingId}` : "/amc"))}>Cancel</Button>
-        {problem && !loading && <span className="text-sm text-muted-foreground">{problem}</span>}
+        {problem && ready && <span className="text-sm text-muted-foreground">{problem}</span>}
       </>}
     >
-      <FormLayout
+      {loadError ? <LoadError message={loadError} retry={retry} /> : <FormLayout
         main={
           <FormSectionCard icon={ShieldCheck} title="AMC" description="The plan, the price a year, users and storage">
-            {loading ? <p className="text-sm text-muted-foreground">Loading…</p>
+            {loading ? <div className="space-y-4" aria-busy="true">
+              <Skeleton className="h-24" />
+              <Skeleton className="h-24" />
+            </div>
               : <AmcPlanFields draft={draft} onChange={setDraft} original={amc} allowNone={!!editingId} showNotes idPrefix="amc-page" />}
           </FormSectionCard>
         }
         side={
           <FormSectionCard icon={FolderKanban} tone="amber" title="Project" description="Which client and project the AMC is for">
-            {fixedProject ? (
+            {loading ? <Skeleton className="h-24" /> : fixedProject ? (
               <dl className="space-y-2 text-sm">
                 <div><dt className="text-muted-foreground">Client</dt><dd className="font-medium">{fixedProject.client ?? "—"}</dd></div>
                 <div><dt className="text-muted-foreground">Project</dt><dd className="font-medium">{fixedProject.code ? `${fixedProject.code} · ` : ""}{fixedProject.name}</dd></div>
@@ -142,7 +146,7 @@ export default function AmcForm() {
             {total > 0 && <p className="mt-4 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm font-medium">AMC a year: {rupees(total)}</p>}
           </FormSectionCard>
         }
-      />
+      />}
     </RecordFormPage>
   );
 }

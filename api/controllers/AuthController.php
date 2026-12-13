@@ -156,26 +156,28 @@ class AuthController
 
     public function logout(Request $request): void
     {
-        // Revoke the access token so it can't be replayed
         $token = $request->bearerToken();
-        if ($token) {
-            Database::execute(
-                'INSERT IGNORE INTO revoked_tokens (token_hash, expired_at, created_at)
-                 VALUES (?, DATE_ADD(NOW(), INTERVAL ? SECOND), NOW())',
-                [hash('sha256', $token), JWT_ACCESS_EXPIRY]
-            );
-        }
-
-        // Revoke refresh token if provided.
-        // Constrained by user_id (from the authenticated access token) as well as
-        // token_hash so a caller can never delete a refresh token belonging to
-        // another user/tenant by guessing/replaying a token_hash value.
         $refreshToken = $request->input('refresh_token');
-        if ($refreshToken) {
-            Database::execute(
-                'DELETE FROM refresh_tokens WHERE token_hash = ? AND user_id = ?',
-                [hash('sha256', $refreshToken), (int) $request->user['user_id']]
-            );
+        $db = Database::getInstance();
+        $db->beginTransaction();
+        try {
+            if ($token) {
+                Database::execute(
+                    'INSERT IGNORE INTO revoked_tokens (token_hash, expired_at, created_at)
+                     VALUES (?, DATE_ADD(NOW(), INTERVAL ? SECOND), NOW())',
+                    [hash('sha256', $token), JWT_ACCESS_EXPIRY]
+                );
+            }
+            if (is_string($refreshToken) && $refreshToken !== '') {
+                Database::execute(
+                    'DELETE FROM refresh_tokens WHERE token_hash = ? AND user_id = ?',
+                    [hash('sha256', $refreshToken), (int) $request->user['user_id']]
+                );
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
         }
 
         Response::success(null, 'Logged out successfully');

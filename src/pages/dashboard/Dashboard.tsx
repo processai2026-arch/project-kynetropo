@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { STATUS_TONES } from "@/lib/statusTones";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { StatCard } from "@/components/StatCard";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { StatCard } from "@/components/shared/StatCard";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Panel } from "@/components/shared/Panel";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -12,26 +13,38 @@ import type { OpsDashboardStats } from "@/types/ops";
 import {
   IndianRupee, AlertCircle, TrendingUp, Clock,
 } from "lucide-react";
-import { toast } from "sonner";
+import { LoadError } from "@/components/shared/LoadError";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 
 const healthStyles: Record<string, string> = {
-  green:  "bg-emerald-50 text-emerald-700 border-emerald-200",
-  yellow: "bg-amber-50 text-amber-600 border-amber-200",
-  red:    "bg-red-50 text-red-600 border-red-200",
+  green:  STATUS_TONES.success,
+  yellow: STATUS_TONES.warning,
+  red:    STATUS_TONES.danger,
 };
 
 export default function Dashboard() {
   const [data, setData]       = useState<OpsDashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   // Loaded on its own so the numbers above never wait for the AI.
   const [aiRecs, setAiRecs]   = useState<string[] | null>(null);
 
+  const loadStats = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const { data } = await opsDashboardApi.stats();
+      if (!data?.money) throw new Error("Incomplete dashboard stats");
+      setData(data);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadStats(); }, [loadStats]);
   useEffect(() => {
-    opsDashboardApi.stats()
-      .then(res => setData(res.data))
-      .catch(() => toast.error("Failed to load dashboard"))
-      .finally(() => setLoading(false));
     opsDashboardApi.ai()
       .then(res => setAiRecs(res.data.recommendations ?? []))
       .catch(() => setAiRecs([]));
@@ -39,22 +52,23 @@ export default function Dashboard() {
 
   const fmt = (n: number) => "₹" + n.toLocaleString("en-IN");
 
+  if (error) return (
+    <RecordListPage>
+      <PageHeader title="Morning Command Center" />
+      <LoadError message="Failed to load dashboard" retry={loadStats} />
+    </RecordListPage>
+  );
+
   return (
     <RecordListPage>
       <PageHeader title="Morning Command Center" />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {loading ? Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="bg-card rounded-xl border shadow-sm p-5">
-            <Skeleton className="h-4 w-24 mb-2" /><Skeleton className="h-8 w-16" />
-          </div>
-        )) : <>
-          <StatCard title="Total Quoted"    value={fmt(data?.money.total_quoted ?? 0)}           icon={IndianRupee}   subtitleColor="muted" />
-          <StatCard title="Total Received"  value={fmt(data?.money.total_received ?? 0)}         icon={TrendingUp}    subtitleColor="primary" />
-          <StatCard title="Balance Due"     value={fmt(data?.money.total_balance ?? 0)}          icon={Clock}         subtitleColor="muted" />
-          <StatCard title="This Month"      value={fmt(data?.money.this_month_collected ?? 0)}   icon={IndianRupee}   subtitleColor="primary" subtitle="collected" />
-          <StatCard title="Red Projects"    value={String(data?.project_health.red ?? 0)}        icon={AlertCircle}   subtitleColor="muted" subtitle={`${data?.project_health.yellow ?? 0} yellow`} />
-        </>}
+          <StatCard loading={loading} title="Total Quoted"    value={data && fmt(data.money.total_quoted)}           icon={IndianRupee}   subtitleColor="muted" />
+          <StatCard loading={loading} title="Total Received"  value={data && fmt(data.money.total_received)}         icon={TrendingUp}    subtitleColor="primary" />
+          <StatCard loading={loading} title="Balance Due"     value={data && fmt(data.money.total_balance)}          icon={Clock}         subtitleColor="muted" />
+          <StatCard loading={loading} title="This Month"      value={data && fmt(data.money.this_month_collected)}   icon={IndianRupee}   subtitleColor="primary" subtitle="collected" />
+          <StatCard loading={loading} title="Red Projects"    value={data && String(data.project_health.red)}        icon={AlertCircle}   subtitleColor="muted" subtitle={data ? `${data.project_health.yellow} yellow` : undefined} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -88,7 +102,7 @@ export default function Dashboard() {
                   {data!.today_actions.amc_due_this_month.map(a => (
                     <Link key={a.id} to="/amc" className="flex items-baseline justify-between gap-2 py-1.5 text-sm hover:underline">
                       <span className="min-w-0 truncate text-card-foreground">{a.client_name} · {a.project_name} — ₹{Number(a.amount).toLocaleString("en-IN")}</span>
-                      <span className={a.days_until_due < 0 ? "shrink-0 text-xs font-medium text-red-600" : "shrink-0 text-xs text-amber-600"}>
+                      <span className={a.days_until_due < 0 ? "shrink-0 text-xs font-medium text-danger-foreground" : "shrink-0 text-xs text-warning-foreground"}>
                         {a.days_until_due < 0 ? `${Math.abs(a.days_until_due)}d overdue` : a.days_until_due === 0 ? "today" : `in ${a.days_until_due}d`}
                       </span>
                     </Link>
@@ -106,7 +120,7 @@ export default function Dashboard() {
 
         <Panel title="At-Risk Projects" flush>
           <ScrollableX>
-            <table className="w-full text-sm">
+            <table data-enterprise-table="" className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
                   {["Project","Client","Health","Stage"].map(h => (
@@ -140,7 +154,7 @@ export default function Dashboard() {
 
         <Panel title="Overdue Collections" flush>
           <ScrollableX>
-            <table className="w-full text-sm">
+            <table data-enterprise-table="" className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50">
                   {["Client","Balance","Target Date"].map(h => (
@@ -158,7 +172,7 @@ export default function Dashboard() {
                 {!loading && (data?.money.overdue_collections ?? []).map(p => (
                   <tr key={p.id} className="border-b hover:bg-muted/30 transition-colors">
                     <td className="py-2 px-3 font-medium text-card-foreground truncate max-w-[120px]">{p.client_name}</td>
-                    <td className="py-2 px-3 text-red-600 font-medium">₹{Number(p.balance).toLocaleString("en-IN")}</td>
+                    <td className="py-2 px-3 text-danger-foreground font-medium">₹{Number(p.balance).toLocaleString("en-IN")}</td>
                     <td className="py-2 px-3 text-xs text-muted-foreground">{p.collection_target_date ?? "—"}</td>
                   </tr>
                 ))}

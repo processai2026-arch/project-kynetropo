@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarDays, FolderKanban, FolderPlus, Hash, IndianRupee, List, ShieldCheck, Wallet } from "lucide-react";
-import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/RecordFormPage";
-import { Field, NativeSelect } from "@/components/Field";
-import { SavingButton } from "@/components/SavingButton";
+import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/shared/RecordFormPage";
+import { ComboboxWithAdd } from "@/components/shared/ComboboxWithAdd";
+import { ClientCreateDialog } from "./components/ClientCreateDialog";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { opsAmcApi, opsClientsApi, opsProjectsApi } from "@/lib/api/ops";
@@ -14,6 +16,8 @@ import { HEALTH_OPTIONS, PRIORITY_OPTIONS } from "./components/crm";
 import { AmcPlanFields, amcDraft, amcDraftBody, amcDraftProblem, draftBreakdown, yearAfter, type AmcDraft } from "@/pages/finance/components/AmcDialogs";
 import { rupees } from "@/pages/crm/components/crm";
 
+import { LoadError } from "@/components/shared/LoadError";
+import { useEditLoad } from "@/hooks/useEditLoad";
 import { useGoBack } from "@/hooks/useGoBack";
 const EMPTY = {
   project_code: "",
@@ -39,7 +43,6 @@ export default function ProjectForm() {
   const [form, setForm] = useState({ ...EMPTY, client_id: params.get("client") ?? "" });
   const [clients, setClients] = useState<OpsClient[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(!!editing);
   const [saving, setSaving] = useState(false);
   // The project's AMC: from the 2nd year, from the 1st year, or none. Asked on
   // a new project; on an edit it is sent only when changed.
@@ -48,29 +51,34 @@ export default function ProjectForm() {
   const [amcDirty, setAmcDirty] = useState(false);
 
   useEffect(() => {
-    opsClientsApi.list().then((r) => setClients(r.data ?? [])).catch(() => undefined);
+    opsClientsApi.list().then(({ data }) => setClients((current) => {
+      const byId = new Map((data ?? []).map((client) => [String(client.id), client]));
+      for (const client of current) byId.set(String(client.id), client);
+      return [...byId.values()];
+    })).catch(() => undefined);
   }, []);
+
+  const applyRecord = useCallback((p: Awaited<ReturnType<typeof opsProjectsApi.get>>["data"]) => {
+    setForm({
+      project_code: p.project_code ?? "",
+      name: p.name,
+      client_id: String(p.client_id),
+      owner: p.owner ?? "",
+      quoted: String(p.quoted ?? ""),
+      start_date: p.start_date ?? "",
+      deadline: p.deadline ?? "",
+      health: p.health,
+      priority: p.priority,
+      next_collection_trigger: p.next_collection_trigger ?? "",
+      collection_target_date: p.collection_target_date ?? "",
+    });
+    // The reason lives on the project ("no AMC" has no AMC record to carry it).
+    setAmc((a) => ({ ...a, reason: a.reason || p.amc_reason || "" }));
+  }, []);
+  const { ready, error: loadError, retry } = useEditLoad(editing, opsProjectsApi.get, applyRecord);
 
   useEffect(() => {
     if (!editing) return;
-    opsProjectsApi.get(editing).then((r) => {
-      const p = r.data;
-      setForm({
-        project_code: p.project_code ?? "",
-        name: p.name,
-        client_id: String(p.client_id),
-        owner: p.owner ?? "",
-        quoted: String(p.quoted ?? ""),
-        start_date: p.start_date ?? "",
-        deadline: p.deadline ?? "",
-        health: p.health,
-        priority: p.priority,
-        next_collection_trigger: p.next_collection_trigger ?? "",
-        collection_target_date: p.collection_target_date ?? "",
-      });
-      // The reason lives on the project ("no AMC" has no AMC record to carry it).
-      setAmc((a) => ({ ...a, reason: a.reason || p.amc_reason || "" }));
-    }).catch((e) => toast.error(errorMessage(e))).finally(() => setLoading(false));
     opsAmcApi.list({ project_id: String(editing) }).then((r) => {
       const current = (r.data ?? [])[0] ?? null;
       setAmcOriginal(current);
@@ -91,6 +99,7 @@ export default function ProjectForm() {
   const set = (k: keyof typeof EMPTY, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = async () => {
+    if (!ready || saving) return;
     const local: Record<string, string> = {};
     if (!form.name.trim()) local.name = "Project name is required";
     if (!form.client_id) local.client_id = "Choose the client";
@@ -124,7 +133,7 @@ export default function ProjectForm() {
     }
   };
 
-  const clientOptions = clients.map((c) => ({ value: c.id, label: c.client_code ? `${c.client_code} · ${c.name}` : c.name }));
+  const clientOptions = clients.map((c) => ({ value: String(c.id), label: c.name, hint: c.client_code }));
 
   return (
     <RecordFormPage
@@ -135,11 +144,11 @@ export default function ProjectForm() {
       onBack={() => goBack(editing ? `/projects/${editing}` : "/projects")}
       actions={<Button variant="outline" onClick={() => goUp("/projects")}><List className="h-4 w-4" /> View projects</Button>}
       footer={<>
-        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={editing ? "Save changes" : "Create project"} />
+        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={!ready} label={editing ? "Save changes" : "Create project"} />
         <Button variant="outline" onClick={() => goBack(editing ? `/projects/${editing}` : "/projects")}>Cancel</Button>
       </>}
     >
-      <FormLayout
+      {loadError ? <LoadError message={loadError} retry={retry} /> : <FormLayout
         main={<>
           <FormSectionCard icon={FolderKanban} title="Project" description="What is being built, and for whom">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -150,9 +159,13 @@ export default function ProjectForm() {
               <Field label="Project name" htmlFor="name" required error={errors.name}>
                 <IconInput icon={FolderKanban}><Input id="name" placeholder="e.g. Cable TV CRM Phase 2" value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus={!editing} /></IconInput>
               </Field>
-              <Field label="Client" required error={errors.client_id} className="sm:col-span-2"
+              <Field label="Client" htmlFor="project-client" required error={errors.client_id} className="sm:col-span-2"
                 hint={editing ? "Moving the project moves its payments to the new client" : undefined}>
-                <NativeSelect value={form.client_id} placeholder="Choose client" options={clientOptions} onChange={(v) => set("client_id", v)} />
+                <ComboboxWithAdd<OpsClient> id="project-client" noun="client" value={form.client_id}
+                  placeholder="Choose client" options={clientOptions} disabled={saving}
+                  onChange={(value) => set("client_id", value)}
+                  onCreated={(client) => setClients((current) => [...current.filter((item) => String(item.id) !== String(client.id)), client])}
+                  renderCreate={(props) => <ClientCreateDialog {...props} />} />
               </Field>
               <Field label="Handled by" htmlFor="owner" hint="Who at Kynetropo handles this project">
                 <Input id="owner" value={form.owner} onChange={(e) => set("owner", e.target.value)} />
@@ -161,7 +174,7 @@ export default function ProjectForm() {
                 <NativeSelect value={form.health} options={HEALTH_OPTIONS} onChange={(v) => set("health", v)} />
               </Field>
               <Field label="Priority">
-                <NativeSelect value={form.priority} options={PRIORITY_OPTIONS} onChange={(v) => set("priority", v)} />
+                <NativeSelect variant="chips" ariaLabel="Priority" value={form.priority} options={PRIORITY_OPTIONS} onChange={(v) => set("priority", v)} />
               </Field>
             </div>
           </FormSectionCard>
@@ -191,7 +204,7 @@ export default function ProjectForm() {
             </div>
           </FormSectionCard>
         }
-      />
+      />}
     </RecordFormPage>
   );
 }

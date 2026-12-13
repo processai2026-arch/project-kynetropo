@@ -22,6 +22,8 @@ export function getAuthToken(): string | null {
   }
 }
 
+export const getTenantSlug = () => localStorage.getItem("kyn_tenant_slug") ?? "";
+
 /**
  * Lightweight GET response cache (stale-while-navigating).
  * Why: most pages fetch on mount via apiFetch; without this, navigating away and
@@ -45,7 +47,7 @@ if (typeof window !== "undefined") {
 }
 
 /** Extra apiFetch options beyond the standard fetch RequestInit. */
-type ApiInit = RequestInit & { skipCache?: boolean };
+export type ApiInit = RequestInit & { skipCache?: boolean; responseType?: "blob" };
 
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
@@ -58,7 +60,8 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     return getMockResponse(path, method, body) as T;
   }
 
-  const cacheable = method === "GET" && init.skipCache !== true && !MOCK_MODE;
+  const { skipCache, responseType, ...requestInit } = init;
+  const cacheable = method === "GET" && !skipCache && !responseType;
 
   if (cacheable) {
     const hit = getCache.get(path);
@@ -75,36 +78,27 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
       "X-Client-Type": "web",
       ...(init.headers as Record<string, string> | undefined),
     };
-    const t = localStorage.getItem("kyn_tenant_slug");
+    const t = getTenantSlug();
     if (t && !headers["X-Tenant"]) headers["X-Tenant"] = t;
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+    const res = await fetch(`${BASE_URL}${path}`, { ...requestInit, headers });
     if (!res.ok) {
-      if (res.status === 401 && typeof window !== "undefined") {
+      if (res.status === 401 && path !== "/auth/logout" && typeof window !== "undefined") {
         window.dispatchEvent(new Event("erp:auth-expired"));
       }
 
       const text = await res.text().catch(() => res.statusText);
-      // Try to parse JSON error response
+      let message: unknown;
       try {
-        const errorJson = JSON.parse(text);
-        // If it's our standard error format, extract just the message
-        if (errorJson.message) {
-          throw new Error(errorJson.message);
-        }
-        // If parsing succeeded but no message field, throw the full response
-        throw new Error(`API ${res.status}: ${text}`);
-      } catch (parseError) {
-        // If it's already an Error we threw, re-throw it
-        if (parseError instanceof Error && !parseError.message.startsWith('API')) {
-          throw parseError;
-        }
-        // If JSON parsing failed, use the original text
-        throw new Error(`API ${res.status}: ${text}`);
+        message = JSON.parse(text)?.message;
+      } catch {
+        // A proxy or server may reply with plain text instead of an envelope.
       }
+      throw new Error(typeof message === "string" && message ? message : `API ${res.status}: ${text}`);
     }
 
+    if (responseType === "blob") return (await res.blob()) as T;
     const json = await res.json();
     // Auto-unwrap standard { success, data } envelope returned by PHP backend
     return json as T;
@@ -126,6 +120,3 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
   if (method !== "GET") clearApiCache();
   return result;
 }
-
-/** Simulate network latency for mock data */
-export const mockDelay = (ms = 300) => new Promise((r) => setTimeout(r, ms));

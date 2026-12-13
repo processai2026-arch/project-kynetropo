@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Pencil, RotateCcw, ShieldCheck, Users, Wallet } from "lucide-react";
-import { ActionDialog } from "@/components/ActionDialog";
-import { SectionCard } from "@/components/SectionCard";
+import { ActionDialog } from "@/components/shared/ActionDialog";
+import { Panel } from "@/components/shared/Panel";
 import { Button } from "@/components/ui/button";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { useAuth } from "@/contexts/AuthContext";
@@ -119,7 +119,7 @@ export function AmcPaymentsTable({ payments, onRevert }: { payments: OpsAmcPayme
               <td className="whitespace-nowrap">{span(p.year_from, p.year_to)}</td>
               <td>{modeLabel(p.mode)}</td>
               <td className="text-muted-foreground">{p.reference || "—"}</td>
-              <td className="text-right font-medium tabular-nums text-emerald-700">{rupees(p.amount)}</td>
+              <td className="text-right font-medium tabular-nums text-success-foreground">{rupees(p.amount)}</td>
               <td className="w-px whitespace-nowrap text-right">
                 {p.current && onRevert && (
                   <Button size="sm" variant="outline" onClick={() => onRevert(p)} title="Undo this collection">
@@ -187,9 +187,9 @@ export function AmcPanel({ amc, onCollect, onUsage, onSheet, onEdit, onChanged, 
   const hasUsage = (current.user_plans?.length ?? 0) > 0 || !!current.storage_gb;
 
   return (
-    <SectionCard icon={ShieldCheck} title={<Link to={`/amc/${amc.id}`} className="hover:text-primary">AMC · {rupees(current.amount)} a year</Link>}
+    <Panel icon={ShieldCheck} title={<Link to={`/amc/${amc.id}`} className="hover:text-primary">AMC · {rupees(current.amount)} a year</Link>}
       subtitle="Yearly maintenance — separate from the quoted amount and balance"
-      headerAction={<div className="flex flex-wrap justify-end gap-2">
+      actions={<div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" onClick={() => onCollect(current)}><Wallet className="h-4 w-4" /> {current.term_paid ? "Collect renewal" : "Collect"}</Button>
         {hasUsage && <Button size="sm" variant="outline" onClick={() => onUsage(current)}><Users className="h-4 w-4" /> Users & storage</Button>}
         <Button size="sm" variant="outline" onClick={() => onSheet(current)}><FileText className="h-4 w-4" /> Sheet</Button>
@@ -208,6 +208,6 @@ export function AmcPanel({ amc, onCollect, onUsage, onSheet, onEdit, onChanged, 
       </div>
       <AmcRevertDialog amc={reverting ? current : null} payment={reverting} onOpenChange={(v) => { if (!v) setReverting(null); }}
         onDone={() => { setReverting(null); void reload(); onChanged(); }} />
-    </SectionCard>
+    </Panel>
   );
 }

@@ -2,7 +2,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useGoBack } from "@/hooks/useGoBack";
-import { ArrowLeft, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Search, X, type LucideIcon } from "lucide-react";
+import { Loader, SectionLoader } from "@/components/ui/loader";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -256,7 +257,12 @@ export function Block({ title, icon: Icon, right, children, className }: { title
 }
 
 export function Loading() {
-  return <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>;
+  return (
+    <>
+      <div className="hidden justify-center py-16 phone-skin:flex"><Loader decorative phoneClassName="h-7 w-7 text-primary" /></div>
+      <div className="phone-skin:hidden"><SectionLoader className="min-h-40" /></div>
+    </>
+  );
 }
 
 /** Nothing to show: a big icon, one line, and maybe a button. */

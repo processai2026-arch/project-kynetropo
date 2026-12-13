@@ -146,7 +146,7 @@
  */
 .record-detail [data-profile-mark] {
   background: linear-gradient(145deg, hsl(207 100% 75%), hsl(var(--primary)) 80%);
-  color: #fff;
+  color: hsl(var(--primary-foreground));
   box-shadow: inset 0 1px 4px hsl(0 0% 100% / 0.45);
 }
 

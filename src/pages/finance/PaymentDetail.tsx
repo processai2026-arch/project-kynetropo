@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, CreditCard, FolderKanban, IndianRupee, Pencil, ShieldCheck, StickyNote, Tag, Trash2, Users, Wallet } from "lucide-react";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader, ProfileLinkCard } from "@/components/RecordProfileHeader";
-import { DetailTabs } from "@/components/DetailTabs";
-import { SectionCard } from "@/components/SectionCard";
-import { ActionDialog } from "@/components/ActionDialog";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader, ProfileLinkCard } from "@/components/shared/RecordProfileHeader";
+import { DetailTabs } from "@/components/shared/DetailTabs";
+import { Panel } from "@/components/shared/Panel";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { Button } from "@/components/ui/button";
 import { useLoad } from "@/hooks/useLoad";
 import { useUrlTab } from "@/hooks/useUrlTab";
@@ -32,7 +32,7 @@ export default function PaymentDetail() {
 
   const isAmc = p?.type === "amc";
   const rows: [string, React.ReactNode][] = p ? [
-    ["Amount", <span className="font-semibold text-emerald-700">{rupees(p.amount)}</span>],
+    ["Amount", <span className="font-semibold text-success-foreground">{rupees(p.amount)}</span>],
     ["Paid on", formatDate(p.payment_date)],
     ["For", label(PAYMENT_TYPES, p.type)],
     ["Mode", label(PAYMENT_MODES, p.mode)],
@@ -77,18 +77,18 @@ export default function PaymentDetail() {
           ]} />
 
           {tab === "payment" && (
-            <SectionCard icon={Wallet} title="Payment">
+            <Panel sectionStyle icon={Wallet} title="Payment">
               <table className="w-full text-sm"><tbody>
                 {rows.map(([k, v]) => (
                   <tr key={k}><th scope="row" className="w-40 text-left font-normal text-muted-foreground">{k}</th><td>{v}</td></tr>
                 ))}
               </tbody></table>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "money" && isAmc && (
-            <SectionCard icon={ShieldCheck} title="AMC"
-              headerAction={p.amc && <Button size="sm" variant="outline" onClick={() => navigate(`/amc/${p.amc!.id}`)}>Open AMC</Button>}>
+            <Panel sectionStyle icon={ShieldCheck} title="AMC"
+              actions={p.amc && <Button size="sm" variant="outline" onClick={() => navigate(`/amc/${p.amc!.id}`)}>Open AMC</Button>}>
               {p.amc ? (
                 <div className="space-y-4 text-sm">
                   <AmcContractTable amc={p.amc} />
@@ -96,25 +96,25 @@ export default function PaymentDetail() {
                   {p.amc_current && <p className="text-muted-foreground">This is the AMC's latest collection — deleting it puts the AMC back to how it was before.</p>}
                 </div>
               ) : <p className="text-sm text-muted-foreground">Not linked to an AMC.</p>}
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "money" && !isAmc && (
-            <SectionCard icon={FolderKanban} title="Project money"
-              headerAction={<Button size="sm" variant="outline" onClick={() => navigate(`/finance/projects/${p.project_id}`)}>Open project money</Button>}>
+            <Panel sectionStyle icon={FolderKanban} title="Project money"
+              actions={<Button size="sm" variant="outline" onClick={() => navigate(`/finance/projects/${p.project_id}`)}>Open project money</Button>}>
               <table className="w-full text-sm"><tbody>
                 <tr><th scope="row" className="w-40 text-left font-normal text-muted-foreground">Quoted</th><td className="tabular-nums">{rupees(p.project_quoted ?? 0)}</td></tr>
-                <tr><th scope="row" className="text-left font-normal text-muted-foreground">Received</th><td className="tabular-nums text-emerald-700">{rupees(p.project_received ?? 0)}</td></tr>
-                <tr><th scope="row" className="text-left font-normal text-muted-foreground">Balance</th><td className="tabular-nums text-red-600">{rupees(p.project_balance ?? 0)}</td></tr>
+                <tr><th scope="row" className="text-left font-normal text-muted-foreground">Received</th><td className="tabular-nums text-success-foreground">{rupees(p.project_received ?? 0)}</td></tr>
+                <tr><th scope="row" className="text-left font-normal text-muted-foreground">Balance</th><td className="tabular-nums text-danger-foreground">{rupees(p.project_balance ?? 0)}</td></tr>
                 <tr><th scope="row" className="text-left font-normal text-muted-foreground">Status</th><td>{humanise(p.project_payment_status ?? "")}</td></tr>
               </tbody></table>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "notes" && (
-            <SectionCard icon={StickyNote} title="Notes">
+            <Panel sectionStyle icon={StickyNote} title="Notes">
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">{p.notes || "No notes."}</p>
-            </SectionCard>
+            </Panel>
           )}
         </div>
       )}

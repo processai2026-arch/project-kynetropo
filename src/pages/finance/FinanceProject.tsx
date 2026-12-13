@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CircleDollarSign, FolderKanban, IndianRupee, Plus, Receipt, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader, ProfileLinkCard } from "@/components/RecordProfileHeader";
-import { DetailStats } from "@/components/DetailStats";
-import { StatCard } from "@/components/StatCard";
-import { SectionCard } from "@/components/SectionCard";
-import { DetailTabs } from "@/components/DetailTabs";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader, ProfileLinkCard } from "@/components/shared/RecordProfileHeader";
+import { DetailStats } from "@/components/shared/DetailStats";
+import { StatCard } from "@/components/shared/StatCard";
+import { Panel } from "@/components/shared/Panel";
+import { DetailTabs } from "@/components/shared/DetailTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollableX } from "@/components/ui/scrollable-x";
@@ -73,8 +73,8 @@ export default function FinanceProject() {
         { value: "expenses", label: "Expenses", icon: Receipt, count: expenses.length },
       ]} />
 
-      {tab === "payments" && <SectionCard icon={Wallet} title={`Payments (${payments.length})`} subtitle="Project payments and AMC — open one to see it, change it or delete it" bodyPadding=""
-        headerAction={<Button size="sm" onClick={() => setPaying(true)}><Plus className="h-4 w-4" /> Record payment</Button>}>
+      {tab === "payments" && <Panel icon={Wallet} title={`Payments (${payments.length})`} subtitle="Project payments and AMC — open one to see it, change it or delete it" flush
+        actions={<Button size="sm" onClick={() => setPaying(true)}><Plus className="h-4 w-4" /> Record payment</Button>}>
         <ScrollableX>
           <table className="w-full text-sm">
             <thead><tr>
@@ -86,29 +86,29 @@ export default function FinanceProject() {
               {payments.map((x) => (
                 <tr key={x.id} className={ROW_OPEN_CLASS} {...rowOpenProps(() => navigate(`/finance/payments/${x.id}`))}>
                   <td className="whitespace-nowrap">{formatDate(x.payment_date)}</td>
-                  <td>{x.type === "amc" ? <Badge variant="outline" className="border-violet-200 bg-violet-50 text-violet-700">AMC</Badge> : label(PAYMENT_TYPES, x.type)}</td>
+                  <td>{x.type === "amc" ? <Badge variant="outline" className="border-accent-violet-border bg-accent-violet-surface text-accent-violet-foreground">AMC</Badge> : label(PAYMENT_TYPES, x.type)}</td>
                   <td>{label(PAYMENT_MODES, x.mode)}</td>
                   <td className="text-muted-foreground">{x.reference || "—"}</td>
                   <td className="text-muted-foreground">{x.recorded_by || "—"}</td>
-                  <td className="text-right font-medium tabular-nums text-emerald-700">{rupees(x.amount)}</td>
+                  <td className="text-right font-medium tabular-nums text-success-foreground">{rupees(x.amount)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </ScrollableX>
-      </SectionCard>}
+      </Panel>}
 
       {tab === "amc" && amcs.length === 0 && (
-        <SectionCard icon={ShieldCheck} title="AMC">
+        <Panel icon={ShieldCheck} title="AMC">
           <p className="py-4 text-center text-sm text-muted-foreground">No AMC for this project.{" "}
             {p && <button type="button" className="text-primary hover:underline" onClick={() => navigate(`/amc/new?project_id=${p.id}`)}>Add one</button>}
           </p>
-        </SectionCard>
+        </Panel>
       )}
 
       {tab === "amc" && amcs.map((a) => (
-        <SectionCard key={a.id} icon={ShieldCheck} title={`AMC · ${rupees(a.amount)} a year`}
-          headerAction={<Button size="sm" variant="outline" onClick={() => navigate(`/amc/${a.id}`)}>Open AMC — collect or revert</Button>}>
+        <Panel key={a.id} icon={ShieldCheck} title={`AMC · ${rupees(a.amount)} a year`}
+          actions={<Button size="sm" variant="outline" onClick={() => navigate(`/amc/${a.id}`)}>Open AMC — collect or revert</Button>}>
           <div className="space-y-5">
             <AmcContractTable amc={a} />
             <div>
@@ -116,11 +116,11 @@ export default function FinanceProject() {
               <AmcPriceTable amc={a} />
             </div>
           </div>
-        </SectionCard>
+        </Panel>
       ))}
 
-      {tab === "expenses" && <SectionCard icon={Receipt} title={`Expenses (${expenses.length})`} subtitle="Spent on this project" bodyPadding=""
-        headerAction={p && <Button size="sm" variant="outline" onClick={() => navigate(`/finance/expenses/new?project_id=${p.id}`)}><Plus className="h-4 w-4" /> Add expense</Button>}>
+      {tab === "expenses" && <Panel icon={Receipt} title={`Expenses (${expenses.length})`} subtitle="Spent on this project" flush
+        actions={p && <Button size="sm" variant="outline" onClick={() => navigate(`/finance/expenses/new?project_id=${p.id}`)}><Plus className="h-4 w-4" /> Add expense</Button>}>
         <ScrollableX>
           <table className="w-full text-sm">
             <thead><tr>
@@ -135,13 +135,13 @@ export default function FinanceProject() {
                   <td>{categoryLabel(x.category)}</td>
                   <td>{x.description || "—"}</td>
                   <td className="text-muted-foreground">{x.added_by || "—"}</td>
-                  <td className="text-right font-medium tabular-nums text-red-600">{rupees(x.amount)}</td>
+                  <td className="text-right font-medium tabular-nums text-danger-foreground">{rupees(x.amount)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </ScrollableX>
-      </SectionCard>}
+      </Panel>}
 
       {p && (
         <PaymentDialog open={paying} onOpenChange={setPaying}

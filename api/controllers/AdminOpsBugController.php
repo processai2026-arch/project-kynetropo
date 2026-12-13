@@ -12,6 +12,8 @@ declare(strict_types=1);
  */
 class AdminOpsBugController
 {
+    private const SCREENSHOT_PREFIX = 'uploads/bug_screenshots/';
+
     public function index(Request $request): void
     {
         $tenantId  = Database::tenantId();
@@ -57,10 +59,6 @@ class AdminOpsBugController
         );
         if (!$bug) Response::error('Bug not found', 404);
 
-        $screenshots = Database::fetchAll(
-            'SELECT * FROM ops_bug_screenshots WHERE bug_id = ? AND tenant_id = ? ORDER BY created_at ASC',
-            [$id, $tenantId]
-        );
         $comments = Database::fetchAll(
             'SELECT * FROM ops_bug_comments WHERE bug_id = ? AND tenant_id = ? ORDER BY created_at ASC',
             [$id, $tenantId]
@@ -71,10 +69,88 @@ class AdminOpsBugController
         );
 
         $data = $this->format($bug);
-        $data['screenshots'] = $screenshots;
+        $data['screenshots'] = self::screenshots($id, $tenantId);
         $data['comments']    = $comments;
         $data['history']     = $history;
         Response::success($data);
+    }
+
+    public function uploadScreenshot(Request $request): void
+    {
+        $id = (int)$request->param('id');
+        $tenantId = Database::tenantId();
+        $this->requireScreenshotBug($id, $tenantId);
+        $file = $_FILES['file'] ?? [];
+        if (is_array($file['error'] ?? null)) Response::error('Upload one screenshot at a time', 422);
+        $stored = FileStore::put('bug_screenshot', $file);
+        try {
+            $saved = Database::execute(
+                'INSERT INTO ops_bug_screenshots (tenant_id, bug_id, file_path, uploaded_by)
+                 SELECT b.tenant_id, b.id, ?, ? FROM ops_bugs b
+                 JOIN ops_projects p ON p.id = b.project_id AND p.tenant_id = b.tenant_id
+                 WHERE b.id = ? AND b.tenant_id = ?',
+                [$stored['file_path'], (string)($request->user['name'] ?? ''), $id, $tenantId]
+            );
+        } catch (Throwable $e) {
+            self::removeScreenshotFile($stored['file_path']);
+            throw $e;
+        }
+        if (!$saved) {
+            self::removeScreenshotFile($stored['file_path']);
+            Response::error('Bug not found', 404);
+        }
+        Response::success(self::screenshots($id, $tenantId), 'Screenshot uploaded', 201);
+    }
+
+    public function viewScreenshot(Request $request): void
+    {
+        $row = $this->screenshot($request);
+        if (!str_starts_with($row['file_path'], self::SCREENSHOT_PREFIX)) {
+            Response::error('Screenshot file not found', 404);
+        }
+        FileStore::stream($row['file_path'], null, null, false);
+    }
+
+    public function deleteScreenshot(Request $request): void
+    {
+        $row = $this->screenshot($request);
+        Database::execute('DELETE FROM ops_bug_screenshots WHERE id = ? AND bug_id = ? AND tenant_id = ?',
+            [$row['id'], $row['bug_id'], $row['tenant_id']]);
+        self::removeScreenshotFile($row['file_path']);
+        Response::success(self::screenshots((int)$row['bug_id'], (int)$row['tenant_id']), 'Screenshot removed');
+    }
+
+    private function requireScreenshotBug(int $id, int $tenantId): void
+    {
+        Database::fetch(
+            'SELECT b.id FROM ops_bugs b JOIN ops_projects p ON p.id = b.project_id AND p.tenant_id = b.tenant_id
+             WHERE b.id = ? AND b.tenant_id = ?',
+            [$id, $tenantId]
+        ) ?? Response::error('Bug not found', 404);
+    }
+
+    private function screenshot(Request $request): array
+    {
+        $id = (int)$request->param('id');
+        $tenantId = Database::tenantId();
+        $this->requireScreenshotBug($id, $tenantId);
+        return Database::fetch(
+            'SELECT * FROM ops_bug_screenshots WHERE id = ? AND bug_id = ? AND tenant_id = ?',
+            [(int)$request->param('screenshot_id'), $id, $tenantId]
+        ) ?? Response::error('Screenshot not found', 404);
+    }
+
+    private static function screenshots(int $id, int $tenantId): array
+    {
+        return Database::fetchAll(
+            'SELECT * FROM ops_bug_screenshots WHERE bug_id = ? AND tenant_id = ? ORDER BY created_at, id',
+            [$id, $tenantId]
+        );
+    }
+
+    private static function removeScreenshotFile(string $path): void
+    {
+        if (str_starts_with($path, self::SCREENSHOT_PREFIX)) FileStore::deleteLocal($path);
     }
 
     public function store(Request $request): void

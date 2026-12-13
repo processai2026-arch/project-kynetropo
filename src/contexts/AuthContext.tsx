@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiFetch, BASE_URL } from "@/lib/api/client";
+import { apiFetch, BASE_URL, clearApiCache } from "@/lib/api/client";
 
 const SESSION_DURATION = 24 * 60 * 60 * 1000;
 const STORAGE_KEY = "erp_admin_auth";
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const clearAuth = useCallback(() => {
+    clearApiCache();
     queryClient.clear();
     setIsAuthenticated(false);
     setAdminEmail("");
@@ -157,8 +158,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
-    apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
-    clearAuth();
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+      const refreshToken = stored?.refresh_token;
+      void apiFetch("/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      }).catch(() => {});
+    } catch {
+      // A damaged local session can still be cleared.
+    } finally {
+      clearAuth();
+    }
   };
 
   return (

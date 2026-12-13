@@ -1,5 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { PageLoader } from "@/components/ui/loader";
+import { queryClient } from "@/lib/queryClient";
+import { useMoneyVisibilityRefresh } from "@/hooks/useMoneyQueries";
 import { useEffect } from "react";
 import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { applySkin } from "@/lib/uiSkin";
@@ -9,7 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { ConfirmProvider } from "@/components/ConfirmDialog";
+import { ConfirmProvider } from "@/components/shared/ConfirmDialog";
 import { SalesViewAsProvider, SalesScope } from "@/hooks/useSalesViewAs";
 import { appRoutes } from "@/routes";
 import { HistoryTracker } from "@/hooks/useGoBack";
@@ -17,28 +20,6 @@ import { useSalesOnly } from "@/hooks/useSalesOnly";
 import NotFound from "./pages/NotFound";
 
 const Login = lazy(() => import("./pages/Login"));
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      gcTime: 10 * 60_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
-
-function PageLoader() {
-  return (
-    <div className="flex h-screen w-full items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    </div>
-  );
-}
 
 /**
  * A "sales" user has the Sales app only: any other page (the ERP dashboard at
@@ -49,7 +30,7 @@ function SalesOnlyGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { salesOnly, loading } = useSalesOnly();
   if (pathname === "/sales" || pathname.startsWith("/sales/")) return <>{children}</>;
-  if (loading) return <PageLoader />;
+  if (loading) return <PageLoader fullScreen />;
   if (salesOnly) return <Navigate to="/sales" replace />;
   return <>{children}</>;
 }
@@ -58,16 +39,7 @@ function ProtectedRoutes() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoader fullScreen />;
 
   if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 
@@ -95,6 +67,11 @@ function SkinFollowsRoute() {
   return <HistoryTracker />;
 }
 
+function MoneyVisibilityRefresh() {
+  useMoneyVisibilityRefresh();
+  return null;
+}
+
 function LoginRoute() {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return null;
@@ -115,6 +92,7 @@ const App = () => (
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <SkinFollowsRoute />
         <AuthProvider>
+          <MoneyVisibilityRefresh />
           <ConfirmProvider>
             {/*
               Above the router: the selected colleague has to survive
@@ -122,7 +100,7 @@ const App = () => (
             */}
             <SalesViewAsProvider>
             <ErrorBoundary>
-              <Suspense fallback={<PageLoader />}>
+              <Suspense fallback={<PageLoader fullScreen />}>
                 <Routes>
                   <Route path="/login"   element={<LoginRoute />} />
                   <Route path="/*"       element={<ProtectedRoutes />} />

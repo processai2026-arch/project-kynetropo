@@ -27,6 +27,9 @@ $router->post('/admin/ops/bugs',                             [AdminOpsBugControl
 $router->get('/admin/ops/bugs/{id}',                         [AdminOpsBugController::class, 'show'],                 'admin');
 $router->put('/admin/ops/bugs/{id}',                         [AdminOpsBugController::class, 'update'],               'admin');
 $router->post('/admin/ops/bugs/{id}/comments',               [AdminOpsBugController::class, 'addComment'],           'admin');
+$router->post('/admin/ops/bugs/{id}/screenshots',            [AdminOpsBugController::class, 'uploadScreenshot'],    'admin');
+$router->get('/admin/ops/bugs/{id}/screenshots/{screenshot_id}', [AdminOpsBugController::class, 'viewScreenshot'],   'admin');
+$router->delete('/admin/ops/bugs/{id}/screenshots/{screenshot_id}', [AdminOpsBugController::class, 'deleteScreenshot'], 'admin');
 $router->delete('/admin/ops/bugs/{id}',                      [AdminOpsBugController::class, 'destroy'],              'admin');
 
 // ─── Kynetropo Ops — Meetings ─────────────────────────────────────────────────

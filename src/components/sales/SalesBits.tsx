@@ -218,9 +218,9 @@ export function SourceSelect({
  */
 
 const TEMPERATURE_STYLES: Record<LeadTemperature, string> = {
-  hot:  "bg-red-50 text-red-600 border-red-200",
-  warm: "bg-amber-50 text-amber-600 border-amber-200",
-  cold: "bg-slate-100 text-slate-500 border-slate-200",
+  hot:  "bg-danger-surface phone-skin:bg-red-50 text-danger-foreground phone-skin:text-red-600 border-danger-border phone-skin:border-red-200",
+  warm: "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-600 border-warning-border phone-skin:border-amber-200",
+  cold: "bg-neutral-surface phone-skin:bg-slate-100 text-neutral-foreground phone-skin:text-slate-500 border-neutral-border phone-skin:border-slate-200",
 };
 
 export function TemperatureBadge({ value, className }: { value: LeadTemperature; className?: string }) {
@@ -232,14 +232,14 @@ export function TemperatureBadge({ value, className }: { value: LeadTemperature;
 }
 
 const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
-  new:               "bg-blue-50 text-blue-600 border-blue-200",
-  contacted:         "bg-cyan-50 text-cyan-600 border-cyan-200",
-  qualified:         "bg-violet-50 text-violet-600 border-violet-200",
-  meeting_scheduled: "bg-indigo-50 text-indigo-600 border-indigo-200",
-  proposal:          "bg-amber-50 text-amber-600 border-amber-200",
-  onboarding:        "bg-teal-50 text-teal-700 border-teal-200",
-  converted:         "bg-emerald-50 text-emerald-700 border-emerald-200",
-  lost:              "bg-red-50 text-red-600 border-red-200",
+  new:               "bg-info-surface phone-skin:bg-blue-50 text-info-foreground phone-skin:text-blue-600 border-info-border phone-skin:border-blue-200",
+  contacted:         "bg-info-surface phone-skin:bg-cyan-50 text-info-foreground phone-skin:text-cyan-600 border-info-border phone-skin:border-cyan-200",
+  qualified:         "bg-accent-violet-surface phone-skin:bg-violet-50 text-accent-violet-foreground phone-skin:text-violet-600 border-accent-violet-border phone-skin:border-violet-200",
+  meeting_scheduled: "bg-accent-indigo-surface phone-skin:bg-indigo-50 text-accent-indigo-foreground phone-skin:text-indigo-600 border-accent-indigo-border phone-skin:border-indigo-200",
+  proposal:          "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-600 border-warning-border phone-skin:border-amber-200",
+  onboarding:        "bg-accent-teal-surface phone-skin:bg-teal-50 text-accent-teal-foreground phone-skin:text-teal-700 border-accent-teal-border phone-skin:border-teal-200",
+  converted:         "bg-success-surface phone-skin:bg-emerald-50 text-success-foreground phone-skin:text-emerald-700 border-success-border phone-skin:border-emerald-200",
+  lost:              "bg-danger-surface phone-skin:bg-red-50 text-danger-foreground phone-skin:text-red-600 border-danger-border phone-skin:border-red-200",
 };
 
 export function LeadStatusBadge({ value, className }: { value: LeadStatus; className?: string }) {
@@ -251,12 +251,12 @@ export function LeadStatusBadge({ value, className }: { value: LeadStatus; class
 }
 
 const CHALLENGE_STATUS_STYLES: Record<ChallengeStatus, string> = {
-  available:   "bg-blue-50 text-blue-600 border-blue-200",
-  accepted:    "bg-violet-50 text-violet-600 border-violet-200",
-  in_progress: "bg-amber-50 text-amber-700 border-amber-200",
-  completed:   "bg-emerald-50 text-emerald-700 border-emerald-200",
-  expired:     "bg-[#FF5A1F]/10 text-[#c2410c] border-[#FF5A1F]/30",
-  cancelled:   "bg-slate-100 text-slate-500 border-slate-200",
+  available:   "bg-info-surface phone-skin:bg-blue-50 text-info-foreground phone-skin:text-blue-600 border-info-border phone-skin:border-blue-200",
+  accepted:    "bg-accent-violet-surface phone-skin:bg-violet-50 text-accent-violet-foreground phone-skin:text-violet-600 border-accent-violet-border phone-skin:border-violet-200",
+  in_progress: "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-700 border-warning-border phone-skin:border-amber-200",
+  completed:   "bg-success-surface phone-skin:bg-emerald-50 text-success-foreground phone-skin:text-emerald-700 border-success-border phone-skin:border-emerald-200",
+  expired:     "bg-warning-surface text-warning-foreground border-warning-border phone-skin:bg-[#FF5A1F]/10 phone-skin:text-[#c2410c] phone-skin:border-[#FF5A1F]/30",
+  cancelled:   "bg-neutral-surface phone-skin:bg-slate-100 text-neutral-foreground phone-skin:text-slate-500 border-neutral-border phone-skin:border-slate-200",
 };
 
 export function ChallengeStatusBadge({ value, className }: { value: ChallengeStatus; className?: string }) {

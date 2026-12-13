@@ -59,7 +59,7 @@ class Router
                 }
             } elseif ($route['auth'] === true || $route['auth'] === 'auth') {
                 AuthMiddleware::handle($request);
-            } elseif ($isPublic && defined('TENANCY_ENABLED') && TENANCY_ENABLED) {
+            } elseif ($isPublic && $route['auth'] !== 'unscoped' && defined('TENANCY_ENABLED') && TENANCY_ENABLED) {
                 // Public route. Public routes don't run AuthMiddleware, but a
                 // logged-in user still sends their Bearer token (e.g. an admin
                 // using the app on the apex host hitting the public /products).

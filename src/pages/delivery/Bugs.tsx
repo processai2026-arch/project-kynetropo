@@ -1,42 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
+import { errorMessage } from "@/lib/api/errors";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { ListActions } from "@/components/shared/ListActions";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { opsBugsApi, opsProjectsApi, opsEmployeesApi } from "@/lib/api/ops";
 import type { OpsBug, OpsProject, OpsEmployee } from "@/types/ops";
 import { Plus, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { ScrollableX } from "@/components/ui/scrollable-x";
-import { usePagedRows } from "@/hooks/usePagedRows";
 
-const priorityStyles: Record<string, string> = {
-  p0_critical: "bg-red-50 text-red-600 border-red-200",
-  p1_high:     "bg-amber-50 text-amber-600 border-amber-200",
-  p2_medium:   "bg-blue-50 text-blue-600 border-blue-200",
-  p3_low:      "bg-gray-100 text-gray-500 border-gray-200",
-};
-const priorityLabels: Record<string, string> = {
-  p0_critical: "P0 Critical", p1_high: "P1 High",
-  p2_medium: "P2 Medium",    p3_low:  "P3 Low",
-};
-const statusStyles: Record<string, string> = {
-  open:        "bg-red-50 text-red-600 border-red-200",
-  in_progress: "bg-amber-50 text-amber-600 border-amber-200",
-  fixed:       "bg-emerald-50 text-emerald-700 border-emerald-200",
-  retest:      "bg-blue-50 text-blue-600 border-blue-200",
-  closed:      "bg-gray-100 text-gray-500 border-gray-200",
-  wont_fix:    "bg-gray-100 text-gray-400 border-gray-200",
-};
+import { priorityLabels, priorityStyles, statusStyles } from "./bugTones";
 
 const EMPTY: Partial<OpsBug> = {
   description: "", project_id: undefined, module: "", type: "bug",
@@ -44,54 +29,65 @@ const EMPTY: Partial<OpsBug> = {
   target_date: "", developer_id: undefined, qa_id: undefined,
 };
 
+const bugStatus = (status: string) => status.replace("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+
+const columns: Column<OpsBug>[] = [
+  { key: "id", label: "#", sortValue: (b) => b.id, className: "font-mono text-xs text-muted-foreground", render: (b) => `#${b.id}` },
+  { key: "description", label: "Description", sortValue: (b) => b.description, fill: true, className: "font-medium" },
+  { key: "project", label: "Project", sortValue: (b) => b.project_name, truncate: true },
+  { key: "module", label: "Module", sortValue: (b) => b.module || null, truncate: true },
+  { key: "priority", label: "Priority", sortValue: (b) => priorityLabels[b.priority],
+    render: (b) => <Badge className={cn("border text-xs", priorityStyles[b.priority])}>{priorityLabels[b.priority]}</Badge> },
+  { key: "status", label: "Status", sortValue: (b) => bugStatus(b.status),
+    render: (b) => <Badge className={cn("border text-xs", statusStyles[b.status])}>{bugStatus(b.status)}</Badge> },
+  { key: "reported", label: "Reported By", sortValue: (b) => b.reported_by || null, truncate: true },
+  { key: "assigned", label: "Assigned To", sortValue: (b) => b.developer_name, truncate: true },
+  { key: "target", label: "Target Date", sortValue: (b) => b.target_date },
+];
+
 export default function Bugs() {
-  const navigate  = useNavigate();
-  const [items, setItems]       = useState<OpsBug[]>([]);
-  const paged = usePagedRows(items, "bugs");
+  const [params] = useSearchParams();
+  const list = useClientList(async (filters) => (await opsBugsApi.list(filters)).data, {
+    columns,
+    searchText: b => [b.id, b.description, b.project_name, b.module, priorityLabels[b.priority], bugStatus(b.status), b.reported_by, b.developer_name, b.target_date],
+    serverFilters: true,
+    initialFilters: { project_id: params.get("project_id") ?? "" },
+  });
+  const items = list.allRows;
   const [projects, setProjects] = useState<OpsProject[]>([]);
   const [employees, setEmployees] = useState<OpsEmployee[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [projectFilter, setProjectFilter] = useState("all");
-  const [statusFilter, setStatusFilter]   = useState("all");
-  const [priorityFilter, setPriorityFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing]   = useState<OpsBug | null>(null);
   const [form, setForm]         = useState<Partial<OpsBug>>(EMPTY);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving]     = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (projectFilter !== "all")  params.project_id = projectFilter;
-      if (statusFilter !== "all")   params.status = statusFilter;
-      if (priorityFilter !== "all") params.priority = priorityFilter;
-      const res = await opsBugsApi.list(params);
-      setItems(res.data ?? []);
-    } catch { toast.error("Failed to load bugs"); }
-    finally  { setLoading(false); }
-  }, [projectFilter, statusFilter, priorityFilter]);
-
-  useEffect(() => { load(); }, [load]);
   useEffect(() => {
     opsProjectsApi.list().then(r => setProjects(r.data ?? [])).catch(() => {});
     opsEmployeesApi.list().then(r => setEmployees(r.data ?? [])).catch(() => {});
   }, []);
 
   const set = (k: keyof OpsBug, v: unknown) => setForm(f => ({ ...f, [k]: v }));
-  const openCreate = () => { setEditing(null); setForm(EMPTY); setFormOpen(true); };
-  const openEdit   = (b: OpsBug) => { setEditing(b); setForm({ ...b }); setFormOpen(true); };
+  const openCreate = () => { setEditing(null); setForm(EMPTY); setErrors({}); setSaveError(null); setFormOpen(true); };
+  const openEdit   = (b: OpsBug) => { setEditing(b); setForm({ ...b }); setErrors({}); setSaveError(null); setFormOpen(true); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.description?.trim()) { toast.error("Description required"); return; }
-    if (!form.project_id)          { toast.error("Project required"); return; }
+    if (saving) return;
+    const local: Record<string, string> = {};
+    if (!form.description?.trim()) local.description = "Description is required";
+    if (!form.project_id) local.project_id = "Choose the project";
+    setErrors(local);
+    setSaveError(null);
+    if (Object.keys(local).length) return;
+    const body = { ...form, target_date: form.target_date || null };
     setSaving(true);
     try {
-      if (editing) { await opsBugsApi.update(editing.id, form); toast.success("Bug updated"); }
-      else         { await opsBugsApi.create(form);              toast.success("Bug reported"); }
-      setFormOpen(false); load();
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Save failed"); }
+      if (editing) { await opsBugsApi.update(editing.id, body); toast.success("Bug updated"); }
+      else         { await opsBugsApi.create(body);              toast.success("Bug reported"); }
+      setFormOpen(false); list.reload();
+    } catch (err) { setSaveError(errorMessage(err, "Save failed")); }
     finally       { setSaving(false); }
   };
 
@@ -106,181 +102,100 @@ export default function Bugs() {
     <RecordListPage>
       <PageHeader
         title="Bugs"
-        action={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Report Bug</Button>}
+        subtitle={listSubtitle(list, "bug", [
+          counts.critical > 0 && `${counts.critical} critical`,
+          counts.open > 0 && `${counts.open} open`,
+          counts.progress > 0 && `${counts.progress} in progress`,
+          counts.retest > 0 && `${counts.retest} retest`,
+        ])}
+        primaryAction={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" />Report Bug</Button>}
+        secondaryActions={<ListActions filename="bugs" rows={list.error || list.loading ? [] : list.allRows} columns={columns} />}
       />
 
-      <div className="flex gap-2 flex-wrap">
-        {counts.critical > 0 && <Badge className="bg-red-50 text-red-600 border border-red-200">{counts.critical} critical</Badge>}
-        {counts.open > 0     && <Badge className="bg-amber-50 text-amber-600 border border-amber-200">{counts.open} open</Badge>}
-        {counts.progress > 0 && <Badge className="bg-blue-50 text-blue-600 border border-blue-200">{counts.progress} in progress</Badge>}
-        {counts.retest > 0   && <Badge className="bg-purple-50 text-purple-600 border border-purple-200">{counts.retest} retest</Badge>}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger className="w-[180px]"><SelectValue placeholder="All projects" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Projects</SelectItem>
-            {projects.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[140px]"><SelectValue placeholder="All statuses" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            {["open","in_progress","fixed","retest","closed","wont_fix"].map(s => (
-              <SelectItem key={s} value={s} className="capitalize">{s.replace("_"," ")}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-          <SelectTrigger className="w-[140px]"><SelectValue placeholder="All priorities" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Priorities</SelectItem>
-            {Object.entries(priorityLabels).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Panel title={`Bugs (${items.length})`} flush>
-        <ScrollableX>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                {["#","Description","Project","Module","Priority","Status","Reported By","Assigned To","Target Date",""].map(h => (
-                  <th key={h} className="text-left py-3 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b">{Array.from({ length: 10 }).map((_, j) => <td key={j} className="py-3 px-4"><Skeleton className="h-4 w-16" /></td>)}</tr>
+      <ListShell
+        list={list} columns={columns} itemLabel="bug" searchPlaceholder="Search bugs…"
+        empty="No bugs found" onCreate={openCreate} createLabel="Report Bug"
+        filters={<>
+          <Select value={list.filters.project_id || "all"} onValueChange={(value) => list.setFilter("project_id", value === "all" ? "" : value)}>
+            <SelectTrigger aria-label="Projects" className="w-[180px]"><SelectValue placeholder="All projects" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Projects</SelectItem>
+              {projects.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={list.filters.status || "all"} onValueChange={(value) => list.setFilter("status", value === "all" ? "" : value)}>
+            <SelectTrigger aria-label="Statuses" className="w-[140px]"><SelectValue placeholder="All statuses" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              {["open","in_progress","fixed","retest","closed","wont_fix"].map(s => (
+                <SelectItem key={s} value={s} className="capitalize">{s.replace("_"," ")}</SelectItem>
               ))}
-              {!loading && items.length === 0 && (
-                <tr><td colSpan={10} className="px-6 py-8 text-center text-muted-foreground text-sm">No bugs found</td></tr>
-              )}
-              {!loading && paged.rows.map(b => (
-                <tr
-                  key={b.id}
-                  className="border-b hover:bg-muted/30 transition-colors cursor-pointer"
-                  onClick={() => navigate(`/bugs/${b.id}`)}
-                >
-                  <td className="py-3 px-4 font-mono text-xs text-muted-foreground">#{b.id}</td>
-                  <td className="py-3 px-4 font-medium text-card-foreground max-w-[240px] truncate">{b.description}</td>
-                  <td className="py-3 px-4 text-card-foreground">{b.project_name ?? "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{b.module || "—"}</td>
-                  <td className="py-3 px-4">
-                    <Badge className={cn("border text-xs", priorityStyles[b.priority])}>{priorityLabels[b.priority]}</Badge>
-                  </td>
-                  <td className="py-3 px-4">
-                    <Badge className={cn("border capitalize text-xs", statusStyles[b.status])}>{b.status.replace("_"," ")}</Badge>
-                  </td>
-                  <td className="py-3 px-4 text-card-foreground">{b.reported_by || "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{b.developer_name || "—"}</td>
-                  <td className="py-3 px-4 text-card-foreground">{b.target_date || "—"}</td>
-                  <td className="py-3 px-4" onClick={e => e.stopPropagation()}>
-                    <Button variant="ghost" size="icon" onClick={() => openEdit(b)}><Pencil className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollableX>
-        {paged.bar}
-      </Panel>
+            </SelectContent>
+          </Select>
+          <Select value={list.filters.priority || "all"} onValueChange={(value) => list.setFilter("priority", value === "all" ? "" : value)}>
+            <SelectTrigger aria-label="Priorities" className="w-[140px]"><SelectValue placeholder="All priorities" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priorities</SelectItem>
+              {Object.entries(priorityLabels).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </>}
+        rowHref={(b) => `/bugs/${b.id}`} rowLabel={(b) => `bug #${b.id}`}
+        rowActions={(b) => <DropdownMenuItem onSelect={() => openEdit(b)}><Pencil className="h-4 w-4" /> Edit bug</DropdownMenuItem>}
+      />
 
       <Dialog open={formOpen} onOpenChange={v => { if (!saving) setFormOpen(v); }}>
-        <DialogContent className="max-w-2xl" onInteractOutside={e => e.preventDefault()}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" onInteractOutside={e => e.preventDefault()}>
           <DialogHeader><DialogTitle>{editing ? "Edit Bug" : "Report Bug"}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5 col-span-2">
-                <Label>Description *</Label>
-                <Input value={form.description ?? ""} onChange={e => set("description", e.target.value)} placeholder="What went wrong?" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Project *</Label>
-                <Select value={String(form.project_id ?? "")} onValueChange={v => set("project_id", v ? Number(v) : undefined)}>
-                  <SelectTrigger><SelectValue placeholder="Select project" /></SelectTrigger>
-                  <SelectContent>
-                    {projects.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Module</Label>
-                <Input value={form.module ?? ""} onChange={e => set("module", e.target.value)} placeholder="e.g. checkout, auth" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Type</Label>
-                <Select value={form.type ?? "bug"} onValueChange={v => set("type", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bug">Bug</SelectItem>
-                    <SelectItem value="feature_request">Feature Request</SelectItem>
-                    <SelectItem value="change_request">Change Request</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Priority</Label>
-                <Select value={form.priority ?? "p2_medium"} onValueChange={v => set("priority", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(priorityLabels).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Description" htmlFor="bug-description" required error={errors.description} className="sm:col-span-2">
+                <Input id="bug-description" value={form.description ?? ""} onChange={e => set("description", e.target.value)} placeholder="What went wrong?" />
+              </Field>
+              <Field label="Project" htmlFor="bug-project-id" required error={errors.project_id}>
+                <NativeSelect id="bug-project-id" value={String(form.project_id ?? "")} onChange={v => set("project_id", v ? Number(v) : undefined)} placeholder="Select project"
+                  options={projects.map(({ id, name }) => ({ value: id, label: name }))} />
+              </Field>
+              <Field label="Module" htmlFor="bug-module">
+                <Input id="bug-module" value={form.module ?? ""} onChange={e => set("module", e.target.value)} placeholder="e.g. checkout, auth" />
+              </Field>
+              <Field label="Type" htmlFor="bug-type">
+                <NativeSelect id="bug-type" value={form.type ?? "bug"} onChange={v => set("type", v)}
+                  options={[{ value: "bug", label: "Bug" }, { value: "feature_request", label: "Feature Request" }, { value: "change_request", label: "Change Request" }]} />
+              </Field>
+              <Field label="Priority" htmlFor="bug-priority">
+                <NativeSelect id="bug-priority" value={form.priority ?? "p2_medium"} onChange={v => set("priority", v)}
+                  options={Object.entries(priorityLabels).map(([value, label]) => ({ value, label }))} />
+              </Field>
               {editing && (
-                <div className="space-y-1.5">
-                  <Label>Status</Label>
-                  <Select value={form.status ?? "open"} onValueChange={v => set("status", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {["open","in_progress","fixed","retest","closed","wont_fix"].map(s => (
-                        <SelectItem key={s} value={s} className="capitalize">{s.replace("_"," ")}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Field label="Status" htmlFor="bug-status">
+                  <NativeSelect id="bug-status" value={form.status ?? "open"} onChange={v => set("status", v)}
+                    options={["open","in_progress","fixed","retest","closed","wont_fix"].map((value) => ({ value, label: bugStatus(value) }))} />
+                </Field>
               )}
-              <div className="space-y-1.5">
-                <Label>Assign to Developer</Label>
-                <Select value={String(form.developer_id ?? "")} onValueChange={v => set("developer_id", v ? Number(v) : undefined)}>
-                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Unassigned</SelectItem>
-                    {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Assign to QA</Label>
-                <Select value={String(form.qa_id ?? "")} onValueChange={v => set("qa_id", v ? Number(v) : undefined)}>
-                  <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Unassigned</SelectItem>
-                    {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Reported By</Label>
-                <Input value={form.reported_by ?? ""} onChange={e => set("reported_by", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Target Date</Label>
-                <Input type="date" value={form.target_date ?? ""} onChange={e => set("target_date", e.target.value)} />
-              </div>
-              <div className="space-y-1.5 col-span-2">
-                <Label>Steps to Reproduce</Label>
-                <Textarea value={form.steps_to_repro ?? ""} onChange={e => set("steps_to_repro", e.target.value)} rows={3}
+              <Field label="Assign to Developer" htmlFor="bug-developer-id">
+                <NativeSelect id="bug-developer-id" value={form.developer_id || ""} onChange={v => set("developer_id", Number(v))} placeholder="Unassigned"
+                  options={employees.map(({ id, name }) => ({ value: id, label: name }))} />
+              </Field>
+              <Field label="Assign to QA" htmlFor="bug-qa-id">
+                <NativeSelect id="bug-qa-id" value={form.qa_id || ""} onChange={v => set("qa_id", Number(v))} placeholder="Unassigned"
+                  options={employees.map(({ id, name }) => ({ value: id, label: name }))} />
+              </Field>
+              <Field label="Reported By" htmlFor="bug-reported-by">
+                <Input id="bug-reported-by" value={form.reported_by ?? ""} onChange={e => set("reported_by", e.target.value)} />
+              </Field>
+              <Field label="Target Date" htmlFor="bug-target-date">
+                <Input id="bug-target-date" type="date" value={form.target_date ?? ""} onChange={e => set("target_date", e.target.value)} />
+              </Field>
+              <Field label="Steps to Reproduce" htmlFor="bug-steps-to-repro" className="sm:col-span-2">
+                <Textarea id="bug-steps-to-repro" value={form.steps_to_repro ?? ""} onChange={e => set("steps_to_repro", e.target.value)} rows={3}
                   placeholder={"1. Go to...\n2. Click...\n3. Expected: — Actual: "} className="font-mono text-sm" />
-              </div>
+              </Field>
             </div>
+            {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving ? "Saving…" : editing ? "Update" : "Report Bug"}</Button>
+              <SavingButton saving={saving} label={editing ? "Update" : "Report Bug"} />
             </div>
           </form>
         </DialogContent>

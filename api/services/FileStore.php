@@ -22,6 +22,12 @@ class FileStore
             'extensions' => ['jpg', 'jpeg', 'png', 'webp'],
             'mimes' => ['image/jpeg', 'image/png', 'image/webp'],
         ],
+        'bug_screenshot' => [
+            'module' => 'bug_screenshots',
+            'max_bytes' => self::MAX_LOCAL_BYTES,
+            'extensions' => ['jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['image/jpeg', 'image/png', 'image/webp'],
+        ],
         'meeting_video' => [
             'module' => 'meetings',
             'max_bytes' => 200 * 1024 * 1024,
@@ -316,6 +322,17 @@ class FileStore
         $mime = self::detectMime($tmpName, $extension);
         if (!in_array($mime, $config['mimes'], true)) {
             Response::error("{$category} file MIME type is not allowed", 422);
+        }
+        if ($category === 'bug_screenshot') {
+            $image = @getimagesize($tmpName);
+            $expectedMime = match ($extension) {
+                'jpg', 'jpeg' => 'image/jpeg',
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+            };
+            if (!$image || $image['mime'] !== $expectedMime || $mime !== $expectedMime) {
+                Response::error('Choose a valid JPEG, PNG or WebP image', 422);
+            }
         }
     }
 

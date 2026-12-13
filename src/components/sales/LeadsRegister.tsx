@@ -5,14 +5,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { PageHeader } from "@/components/PageHeader";
-import { RecordListPage } from "@/components/RecordListPage";
-import { ListShell, type Column } from "@/components/ListShell";
-import { NameCell, IconCell } from "@/components/ListCells";
-import { NativeSelect } from "@/components/Field";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { NameCell, IconCell } from "@/components/shared/ListCells";
+import { NativeSelect } from "@/components/shared/Field";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { LeadStatusBadge, TemperatureBadge, formatDate, humanise, sourceLabel } from "@/components/sales/SalesBits";
-import { useClientList } from "@/hooks/useClientList";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { salesLeadsApi } from "@/lib/api/sales";
@@ -96,7 +96,7 @@ function StageCell({
           {canConvert && (
             <>
               <SelectSeparator />
-              <SelectItem value="converted" className="font-medium text-emerald-700">Convert to client…</SelectItem>
+              <SelectItem value="converted" className="font-medium text-success-foreground phone-skin:text-emerald-700">Convert to client…</SelectItem>
             </>
           )}
         </SelectContent>
@@ -217,21 +217,19 @@ export function LeadsRegister() {
     { key: "code", label: "Lead ID", sortKey: "code", render: (l) => <span className="whitespace-nowrap font-mono text-sm">{l.lead_code || "—"}</span> },
     { key: "name", label: "Lead", sortKey: "name", render: (l) => <NameCell id={l.id} name={l.company || l.name} sub={l.contact_person || (l.company ? l.name : undefined)} /> },
     { key: "phone", label: "Contact", render: (l) => <IconCell icon={Phone} primary={l.phone || "—"} secondary={l.email || undefined} /> },
-    { key: "source", label: "Source", sortKey: "source", render: (l) => <span className="text-xs">{sourceLabel(l.source, l.source_chapter, l.source_pitch_name) || "—"}</span> },
+    { key: "source", label: "Source", sortKey: "source", truncate: true, className: "text-xs", render: (l) => sourceLabel(l.source, l.source_chapter, l.source_pitch_name) || "—" },
     { key: "temperature", label: "Temperature", sortKey: "temperature", render: (l) => <TemperatureBadge value={l.temperature} /> },
     { key: "stage", label: "Stage", sortKey: "stage", render: (l) => <StageCell lead={l} canEdit={canEdit} canConvert={canConvert} onChange={changeStage} /> },
-    { key: "owner", label: "Owner", sortKey: "owner", render: (l) => l.assigned_to_name || "—" },
+    { key: "owner", label: "Owner", sortKey: "owner", truncate: true, render: (l) => l.assigned_to_name || "—" },
     { key: "followup", label: "Next follow-up", sortKey: "followup", render: (l) => (l.next_followup_at ? formatDate(l.next_followup_at.slice(0, 10)) : "—") },
     { key: "added", label: "Came in", sortKey: "added", render: (l) => formatDate((l.acquired_on ?? l.created_at).slice(0, 10)) },
   ];
-
-  const total = list.pagination?.total;
 
   return (
     <RecordListPage>
       <PageHeader
         title="Leads"
-        subtitle={total !== undefined ? `${total} lead${total === 1 ? "" : "s"}${list.isFiltered ? " matching" : ""}` : undefined}
+        subtitle={listSubtitle(list, "lead")}
         action={can("sales.leads.create") ? (
           <Button onClick={() => navigate("/sales/leads/new")}><Plus className="h-4 w-4" /> Add lead</Button>
         ) : undefined}
@@ -240,7 +238,7 @@ export function LeadsRegister() {
         list={list}
         columns={columns}
         searchPlaceholder="Lead ID, name, company, phone…"
-        itemLabel="leads"
+        itemLabel="lead"
         rowHref={(l) => `/sales/leads/${l.id}`}
         rowLabel={(l) => l.company || l.name}
         empty="No leads match"

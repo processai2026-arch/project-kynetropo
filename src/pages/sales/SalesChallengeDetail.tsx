@@ -10,15 +10,15 @@ import { toast } from "sonner";
 import { salesChallengesApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
 import { ChallengeStatusBadge, formatDateTime, humanise } from "@/components/sales/SalesBits";
 import { CommentThread } from "@/components/sales/CommentThread";
 import { ChallengeTimer } from "@/components/sales/ChallengeTimer";
 import { ChallengeExpiredAnimation } from "@/components/sales/challenge/ChallengeExpiredAnimation";
 import type { SalesChallengeDetail as ChallengeDetail } from "@/types/sales";
-import { RecordProfileHeader } from "@/components/RecordProfileHeader";
-import { DetailTimeline } from "@/components/DetailTimeline";
-import type { TimelineItem } from "@/components/DetailTimeline";
+import { RecordProfileHeader } from "@/components/shared/RecordProfileHeader";
+import { DetailTimeline } from "@/components/shared/DetailTimeline";
+import type { TimelineItem } from "@/components/shared/DetailTimeline";
 
 /**
  * Challenge detail — accept, start, complete, and the expiry experience.
@@ -208,7 +208,7 @@ export default function SalesChallengeDetail() {
           <p className="text-muted-foreground">Not accepted yet.</p>
         )}
         {challenge.completed_at && (
-          <p className="mt-1 text-emerald-700">Completed {formatDateTime(challenge.completed_at)}</p>
+          <p className="mt-1 text-success-foreground phone-skin:text-emerald-700">Completed {formatDateTime(challenge.completed_at)}</p>
         )}
         {challenge.completion_notes && (
           <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{challenge.completion_notes}</p>
@@ -276,7 +276,7 @@ export default function SalesChallengeDetail() {
 
         {/* What is at stake, said plainly, while it can still be acted on. */}
         {isHolder && (challenge.status === "accepted" || challenge.status === "in_progress") && (
-          <p className="mt-3 text-center text-xs text-[#c2410c]">
+          <p className="mt-3 text-center text-xs text-warning-foreground phone-skin:text-[#c2410c]">
             You are holding this challenge. If the deadline passes unfinished, your access to the
             app is destroyed until an administrator restores it.
           </p>
@@ -284,7 +284,7 @@ export default function SalesChallengeDetail() {
 
         {challenge.status === "expired" && (
           <div className="space-y-3">
-            <p className="text-center text-sm font-medium text-[#c2410c]">
+            <p className="text-center text-sm font-medium text-warning-foreground phone-skin:text-[#c2410c]">
               This challenge expired and can no longer be completed.
             </p>
             <Button variant="outline" className="h-11 w-full" onClick={() => setShowDestruction(true)}>
@@ -294,7 +294,7 @@ export default function SalesChallengeDetail() {
         )}
 
         {challenge.status === "completed" && (
-          <p className="text-center text-sm font-medium text-emerald-700">Challenge completed.</p>
+          <p className="text-center text-sm font-medium text-success-foreground phone-skin:text-emerald-700">Challenge completed.</p>
         )}
       </div>
     </div>

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { FolderKanban, IndianRupee, List, Receipt, StickyNote, UserRound } from "lucide-react";
-import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/RecordFormPage";
-import { Field, NativeSelect } from "@/components/Field";
-import { SavingButton } from "@/components/SavingButton";
+import { RecordFormPage, FormLayout, FormSectionCard, IconInput } from "@/components/shared/RecordFormPage";
+import { Field, NativeSelect } from "@/components/shared/Field";
+import { SavingButton } from "@/components/shared/SavingButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,9 +15,11 @@ import { todayIso } from "@/lib/format";
 import type { OpsProject } from "@/types/ops";
 import { CategorySelect } from "./components/ExpenseBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { ActionBar, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
+import { ActionBar, Loading, TopBar, usePhoneApp } from "@/components/phone/PhoneKit";
 import { useSalesOnly } from "@/hooks/useSalesOnly";
 
+import { LoadError } from "@/components/shared/LoadError";
+import { useEditLoad } from "@/hooks/useEditLoad";
 import { useGoBack } from "@/hooks/useGoBack";
 const nowTime = () => new Date().toTimeString().slice(0, 5);
 const EMPTY = { amount: "", date: todayIso(), time: "", category: "", description: "", notes: "", project_id: "", added_by: "" };
@@ -38,27 +40,24 @@ export default function ExpenseForm() {
   const [form, setForm] = useState(() => ({ ...EMPTY, time: nowTime(), project_id: params.get("project_id") ?? "", added_by: userName ?? "" }));
   const [projects, setProjects] = useState<OpsProject[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(!!editing);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     opsProjectsApi.list().then((r) => setProjects(r.data ?? [])).catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    if (!editing) return;
-    opsFinanceApi.expense(editing).then((r) => {
-      const e = r.data;
-      setForm({
-        amount: String(e.amount), date: e.date, time: e.time ?? "", category: e.category, description: e.description ?? "",
-        notes: e.notes ?? "", project_id: e.project_id ? String(e.project_id) : "", added_by: e.added_by ?? "",
-      });
-    }).catch((e) => toast.error(errorMessage(e))).finally(() => setLoading(false));
-  }, [editing]);
+  const applyRecord = useCallback((e: Awaited<ReturnType<typeof opsFinanceApi.expense>>["data"]) => {
+    setForm({
+      amount: String(e.amount), date: e.date, time: e.time ?? "", category: e.category, description: e.description ?? "",
+      notes: e.notes ?? "", project_id: e.project_id ? String(e.project_id) : "", added_by: e.added_by ?? "",
+    });
+  }, []);
+  const { ready, loading, error: loadError, retry } = useEditLoad(editing, opsFinanceApi.expense, applyRecord);
 
   const set = (k: keyof typeof EMPTY, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const save = async () => {
+    if (!ready || saving) return;
     const local: Record<string, string> = {};
     if (!(Number(form.amount) > 0)) local.amount = "Enter the amount";
     if (!form.date) local.date = "Enter the date";
@@ -119,19 +118,23 @@ export default function ExpenseForm() {
     return (
       <SalesLayout>
         <TopBar title={editing ? "Edit expense" : "New expense"} back={editing ? `${base}/${editing}` : base} />
-        <div className="space-y-4">
-          <section className="space-y-4 rounded-2xl border bg-card p-4">{amountField}{whenFields}</section>
-          <section className="space-y-4 rounded-2xl border bg-card p-4">{categoryField}{whatField}</section>
-          <section className="space-y-2 rounded-2xl border bg-card p-4">
-            <h2 className="text-sm font-semibold text-muted-foreground">Notes</h2>
-            {notesField}
-          </section>
-        </div>
-        <ActionBar>
-          <Button className="h-12 w-full text-base" disabled={saving || loading} onClick={() => void save()}>
-            {saving ? "Saving…" : editing ? "Save changes" : "Add expense"}
-          </Button>
-        </ActionBar>
+        {loadError ? <LoadError message={loadError} retry={retry} /> : loading ? <Loading /> : (
+          <>
+            <div className="space-y-4">
+              <section className="space-y-4 rounded-2xl border bg-card p-4">{amountField}{whenFields}</section>
+              <section className="space-y-4 rounded-2xl border bg-card p-4">{categoryField}{whatField}</section>
+              <section className="space-y-2 rounded-2xl border bg-card p-4">
+                <h2 className="text-sm font-semibold text-muted-foreground">Notes</h2>
+                {notesField}
+              </section>
+            </div>
+            <ActionBar>
+              <Button className="h-12 w-full text-base" disabled={saving || !ready} onClick={() => void save()}>
+                {saving ? "Saving…" : editing ? "Save changes" : "Add expense"}
+              </Button>
+            </ActionBar>
+          </>
+        )}
       </SalesLayout>
     );
   }
@@ -145,11 +148,11 @@ export default function ExpenseForm() {
       onBack={() => goBack(editing ? `${base}/${editing}` : base)}
       actions={<Button variant="outline" onClick={() => goUp(base)}><List className="h-4 w-4" /> View expenses</Button>}
       footer={<>
-        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={loading} label={editing ? "Save changes" : "Add expense"} />
+        <SavingButton type="button" saving={saving} onClick={() => void save()} disabled={!ready} label={editing ? "Save changes" : "Add expense"} />
         <Button variant="outline" onClick={() => goBack(editing ? `${base}/${editing}` : base)}>Cancel</Button>
       </>}
     >
-      <FormLayout
+      {loadError ? <LoadError message={loadError} retry={retry} /> : <FormLayout
         main={<>
           <FormSectionCard icon={IndianRupee} title="Expense" description="How much, when, and what for">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -177,7 +180,7 @@ export default function ExpenseForm() {
             </div>
           </FormSectionCard>
         }
-      />
+      />}
     </RecordFormPage>
   );
 }

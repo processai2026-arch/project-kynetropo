@@ -1,16 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
-import { RecordListPage } from "@/components/RecordListPage";
-import { ListShell, type Column } from "@/components/ListShell";
-import { NameCell } from "@/components/ListCells";
-import { NativeSelect } from "@/components/Field";
-import { ActionDialog } from "@/components/ActionDialog";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { ListShell, type Column } from "@/components/shared/ListShell";
+import { ListText, NameCell } from "@/components/shared/ListCells";
+import { NativeSelect } from "@/components/shared/Field";
+import { ActionDialog } from "@/components/shared/ActionDialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { useClientList } from "@/hooks/useClientList";
+import { listSubtitle, useClientList } from "@/hooks/useClientList";
 import { opsProjectsApi } from "@/lib/api/ops";
 import type { OpsProject } from "@/types/ops";
 import { CodeText, HEALTH_OPTIONS, HealthBadge, PRIORITY_OPTIONS, PROJECT_STAGES, PriorityBadge, rupees } from "./components/crm";
@@ -47,43 +46,35 @@ export default function Projects() {
     {
       key: "client", label: "Client", sortKey: "client",
       render: (p) => (
-        <Link to={`/clients/${p.client_id}`} className="text-primary hover:underline">
-          {p.client_code && <span className="mr-1 font-mono text-xs text-muted-foreground">{p.client_code}</span>}
-          {p.client_name ?? "—"}
+        <Link to={`/clients/${p.client_id}`} className="flex items-center gap-1 text-primary hover:underline">
+          {p.client_code && <span className="font-mono text-xs text-muted-foreground">{p.client_code}</span>}
+          <ListText text={p.client_name ?? "—"} />
         </Link>
       ),
     },
-    { key: "stage", label: "Stage", sortKey: "stage", render: (p) => <span className="text-xs">{p.stage}</span> },
+    { key: "stage", label: "Stage", sortKey: "stage", truncate: true, className: "text-xs", render: (p) => p.stage },
     { key: "deadline", label: "Deadline", sortKey: "deadline", render: (p) => <span className="text-xs whitespace-nowrap">{p.deadline ?? "—"}</span> },
     { key: "health", label: "Health", render: (p) => <HealthBadge value={p.health} /> },
     { key: "priority", label: "Priority", render: (p) => <PriorityBadge value={p.priority} /> },
     { key: "quoted", label: "Amount", sortKey: "quoted", align: "right", render: (p) => rupees(p.quoted) },
     {
       key: "balance", label: "Balance", sortKey: "balance", align: "right",
-      render: (p) => <span className={Number(p.balance) > 0 ? "font-medium text-red-600" : "text-emerald-700"}>{rupees(p.balance)}</span>,
+      render: (p) => <span className={Number(p.balance) > 0 ? "font-medium text-danger-foreground" : "text-success-foreground"}>{rupees(p.balance)}</span>,
     },
   ];
-
-  const total = list.pagination?.total;
 
   return (
     <RecordListPage>
       <PageHeader
         title="Projects"
-        subtitle={total !== undefined ? `${total} project${total === 1 ? "" : "s"}${list.isFiltered ? " matching" : ""}` : undefined}
+        subtitle={listSubtitle(list, "project", [red > 0 && `${red} critical`, yellow > 0 && `${yellow} at risk`])}
         action={<Button onClick={() => navigate("/projects/new")}><Plus className="h-4 w-4" /> New project</Button>}
       />
-      {(red > 0 || yellow > 0) && (
-        <div className="flex gap-3">
-          {red > 0 && <Badge className="border border-red-200 bg-red-50 text-red-600">{red} critical</Badge>}
-          {yellow > 0 && <Badge className="border border-amber-200 bg-amber-50 text-amber-600">{yellow} at risk</Badge>}
-        </div>
-      )}
       <ListShell
         list={list}
         columns={columns}
         searchPlaceholder="Project ID, project or client…"
-        itemLabel="projects"
+        itemLabel="project"
         rowHref={(p) => `/projects/${p.id}`}
         rowLabel={(p) => p.name}
         empty="No projects match"

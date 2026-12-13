@@ -4,18 +4,18 @@ import {
   Activity, Bug, CalendarDays, CircleDollarSign, ClipboardList, FolderKanban, Hash, History, IndianRupee,
   FileText, Pencil, Plus, ShieldCheck, Trash2, UserRound, Users, Wallet,
 } from "lucide-react";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
-import { RecordProfileHeader, ProfileLinkCard } from "@/components/RecordProfileHeader";
-import { DetailStats, DetailWorkspace } from "@/components/DetailStats";
-import { DetailTabs } from "@/components/DetailTabs";
-import { DetailTimeline } from "@/components/DetailTimeline";
-import { StatCard } from "@/components/StatCard";
-import { SectionCard } from "@/components/SectionCard";
-import { InlineField } from "@/components/InlineField";
-import { RowActionsMenu } from "@/components/RowActionsMenu";
-import { ActionDialog } from "@/components/ActionDialog";
-import { WorkflowProgress } from "@/components/WorkflowProgress";
-import { Field } from "@/components/Field";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
+import { RecordProfileHeader, ProfileLinkCard } from "@/components/shared/RecordProfileHeader";
+import { DetailStats, DetailWorkspace } from "@/components/shared/DetailStats";
+import { DetailTabs } from "@/components/shared/DetailTabs";
+import { DetailTimeline } from "@/components/shared/DetailTimeline";
+import { StatCard } from "@/components/shared/StatCard";
+import { Panel } from "@/components/shared/Panel";
+import { InlineField } from "@/components/shared/InlineField";
+import { RowActionsMenu } from "@/components/shared/RowActionsMenu";
+import { ActionDialog } from "@/components/shared/ActionDialog";
+import { WorkflowProgress } from "@/components/shared/WorkflowProgress";
+import { Field } from "@/components/shared/Field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,21 +133,21 @@ export default function ProjectDetail() {
           ]} />
 
           {tab === "status" && p && (
-            <SectionCard icon={ClipboardList} title="Current status"
-              headerAction={<Button variant="outline" size="sm" onClick={() => setStatusOpen(true)}><Pencil className="h-4 w-4" /> Update</Button>}>
+            <Panel icon={ClipboardList} title="Current status"
+              actions={<Button variant="outline" size="sm" onClick={() => setStatusOpen(true)}><Pencil className="h-4 w-4" /> Update</Button>}>
               <dl data-field-grid="" className="grid gap-2">
                 <InlineField label="Current work" value={p.current_work || null} />
                 <InlineField label="Next action" value={p.next_action || null} />
                 <InlineField label="Next deadline" value={p.next_deadline ? formatDate(p.next_deadline) : null} />
-                <InlineField label="Blocker" display={p.blocker ? <span className="text-red-600">{p.blocker}</span> : undefined} value={p.blocker || null} />
+                <InlineField label="Blocker" display={p.blocker ? <span className="text-danger-foreground">{p.blocker}</span> : undefined} value={p.blocker || null} />
                 <InlineField label="Founder note" value={p.founder_note || null} />
               </dl>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "payments" && p && (
-            <SectionCard icon={Wallet} title="Payments" subtitle="Recorded here or on Finance — the same records" bodyPadding=""
-              headerAction={<Button size="sm" onClick={() => openPayment(null)}><Plus className="h-4 w-4" /> Record payment</Button>}>
+            <Panel icon={Wallet} title="Payments" subtitle="Recorded here or on Finance — the same records" flush
+              actions={<Button size="sm" onClick={() => openPayment(null)}><Plus className="h-4 w-4" /> Record payment</Button>}>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr>
@@ -162,7 +162,7 @@ export default function ProjectDetail() {
                         <td>{label(PAYMENT_TYPES, pay.type)}</td>
                         <td>{label(PAYMENT_MODES, pay.mode)}</td>
                         <td className="text-muted-foreground">{pay.reference || "—"}</td>
-                        <td className="text-right font-medium tabular-nums text-emerald-700">{rupees(pay.amount)}</td>
+                        <td className="text-right font-medium tabular-nums text-success-foreground">{rupees(pay.amount)}</td>
                         <td className="w-10">
                           <RowActionsMenu ariaLabel={`Actions for payment of ${rupees(pay.amount)}`}>
                             <DropdownMenuItem onSelect={() => openPayment(pay)}><Pencil className="h-4 w-4" /> Edit payment</DropdownMenuItem>
@@ -174,18 +174,18 @@ export default function ProjectDetail() {
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "amc" && p && (
             <div className="space-y-4">
               {amcList.length === 0 && (
-                <SectionCard icon={ShieldCheck} title="AMC" subtitle="Yearly maintenance — separate from the quoted amount and balance"
-                  headerAction={<Button size="sm" onClick={() => openAmc(null)}><Plus className="h-4 w-4" /> Add AMC</Button>}>
+                <Panel icon={ShieldCheck} title="AMC" subtitle="Yearly maintenance — separate from the quoted amount and balance"
+                  actions={<Button size="sm" onClick={() => openAmc(null)}><Plus className="h-4 w-4" /> Add AMC</Button>}>
                   <p className="py-4 text-center text-sm text-muted-foreground">
                     No AMC for this project{p.amc_reason ? <> — <span className="text-foreground">{p.amc_reason}</span></> : null}
                   </p>
-                </SectionCard>
+                </Panel>
               )}
               {amcList.map((a) => (
                 <AmcPanel key={a.id} amc={a} reloadKey={amcVersion} onCollect={setCollectingAmc} onUsage={setUsageAmc}
@@ -195,8 +195,8 @@ export default function ProjectDetail() {
           )}
 
           {tab === "bugs" && p && (
-            <SectionCard icon={Bug} title="Bugs" bodyPadding=""
-              headerAction={<Button variant="outline" size="sm" onClick={() => navigate(`/bugs?project_id=${p.id}`)}>Open tracker</Button>}>
+            <Panel icon={Bug} title="Bugs" flush
+              actions={<Button variant="outline" size="sm" onClick={() => navigate(`/bugs?project_id=${p.id}`)}>Open tracker</Button>}>
               <ScrollableX>
                 <table className="w-full text-sm">
                   <thead><tr><th className="text-left">Priority</th><th className="text-left">Bug</th><th className="text-left">Status</th></tr></thead>
@@ -212,46 +212,46 @@ export default function ProjectDetail() {
                   </tbody>
                 </table>
               </ScrollableX>
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "meetings" && (
-            <SectionCard icon={CalendarDays} title="Meetings">
+            <Panel icon={CalendarDays} title="Meetings">
               {meetings.length === 0 ? <p className="text-sm text-muted-foreground">No meetings</p> : (
                 <DetailTimeline items={meetings.map((m) => ({
                   label: humanise(m.type), at: m.date, description: m.outcome || undefined, tone: "done" as const,
                 }))} />
               )}
-            </SectionCard>
+            </Panel>
           )}
 
           {tab === "activity" && (
-            <SectionCard icon={History} title="Activity">
+            <Panel icon={History} title="Activity">
               {activity.length === 0 ? <p className="text-sm text-muted-foreground">No activity yet</p> : (
                 <DetailTimeline items={activity.map((a) => ({
                   label: a.description ?? "Updated", at: a.created_at, by: a.done_by || null, tone: "done" as const,
                 }))} />
               )}
-            </SectionCard>
+            </Panel>
           )}
         </>}
         side={p && <>
-          <SectionCard icon={Wallet} title="Money">
+          <Panel icon={Wallet} title="Money">
             <dl data-field-grid="" className="grid gap-2">
               <InlineField label="Quoted" value={rupees(p.quoted)} />
               <InlineField label="Received" value={rupees(p.received)} />
-              <InlineField label="Balance" display={<span className={Number(p.balance) > 0 ? "text-red-600" : "text-emerald-700"}>{rupees(p.balance)}</span>} value={rupees(p.balance)} />
+              <InlineField label="Balance" display={<span className={Number(p.balance) > 0 ? "text-danger-foreground" : "text-success-foreground"}>{rupees(p.balance)}</span>} value={rupees(p.balance)} />
               <InlineField label="Next trigger" value={p.next_collection_trigger || null} />
               <InlineField label="Target date" value={p.collection_target_date ? formatDate(p.collection_target_date) : null} />
             </dl>
-          </SectionCard>
-          <SectionCard icon={History} title="Stage history">
+          </Panel>
+          <Panel icon={History} title="Stage history">
             {stages.length === 0 ? <p className="text-sm text-muted-foreground">No stage moves recorded</p> : (
               <DetailTimeline items={[...stages].reverse().map((s) => ({
                 label: s.stage_name, at: s.completed_at, by: s.completed_by || null, description: s.notes || undefined, tone: "done" as const,
               }))} />
             )}
-          </SectionCard>
+          </Panel>
         </>}
       />
 

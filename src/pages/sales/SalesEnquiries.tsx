@@ -1,3 +1,4 @@
+import { Loader } from "@/components/ui/loader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Ban, Globe, Inbox, Mail, Phone, RotateCcw, Search, ShieldAlert, UserPlus } from "lucide-react";
@@ -8,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Panel } from "@/components/shared/Panel";
 import { ScrollableX } from "@/components/ui/scrollable-x";
 import { formatDateTime } from "@/components/sales/SalesBits";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
@@ -42,10 +43,10 @@ const TABS: { value: EnquiryStatus; label: string }[] = [
 ];
 
 const KIND_TONE: Record<EnquiryKind, string> = {
-  price_unlock: "bg-amber-50 text-amber-700 border-amber-200",
-  demo_request: "bg-violet-50 text-violet-700 border-violet-200",
-  contact: "bg-sky-50 text-sky-700 border-sky-200",
-  meeting_booking: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  price_unlock: "bg-warning-surface phone-skin:bg-amber-50 text-warning-foreground phone-skin:text-amber-700 border-warning-border phone-skin:border-amber-200",
+  demo_request: "bg-accent-violet-surface phone-skin:bg-violet-50 text-accent-violet-foreground phone-skin:text-violet-700 border-accent-violet-border phone-skin:border-violet-200",
+  contact: "bg-brand-surface phone-skin:bg-sky-50 text-brand-foreground phone-skin:text-sky-700 border-brand-border phone-skin:border-sky-200",
+  meeting_booking: "bg-success-surface phone-skin:bg-emerald-50 text-success-foreground phone-skin:text-emerald-700 border-success-border phone-skin:border-emerald-200",
 };
 
 const PAGE_SIZE = 50;
@@ -407,7 +408,7 @@ export default function SalesEnquiries() {
             {page < totalPages && (
               <div className="flex justify-center">
                 <Button variant="outline" disabled={loading} onClick={() => load(page + 1)}>
-                  {loading ? "Loading…" : "Load more"}
+                  {loading ? <><Loader label="Loading enquiries" /><span className="hidden phone-skin:inline">Loading…</span></> : "Load more"}
                 </Button>
               </div>
             )}

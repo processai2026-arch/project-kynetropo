@@ -1,12 +1,13 @@
+import { Loader } from "@/components/ui/loader";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from "@/components/ui/command";
 import { sections } from "@/lib/navigation";
 import { globalSearch, MIN_QUERY, type SearchGroup } from "@/lib/api/globalSearch";
-import { useConfirmLeave } from "@/components/UnsavedChangesGuard";
+import { useConfirmLeave } from "@/components/shared/UnsavedChangesGuard";
 
 /**
  * Search across the whole system from the header.
@@ -112,7 +113,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean }) {
         <CommandList>
           {loading && (
             <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+              <Loader decorative className="h-4 w-4" /> Searching…
             </div>
           )}
 

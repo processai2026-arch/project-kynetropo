@@ -1,5 +1,6 @@
+import { Loader } from "@/components/ui/loader";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MessageCircle, Send, Sparkles, X, Loader2 } from "lucide-react";
+import { MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useChatContext } from "@/contexts/ChatContext";
@@ -127,7 +128,7 @@ export function ChatWidget() {
             {busy && (
               <div className="flex justify-start">
                 <div className="bg-muted rounded-2xl rounded-bl-sm px-3 py-2 text-sm text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Thinking…
+                  <Loader decorative className="h-3 w-3" phoneClassName="h-3 w-3" /> Thinking…
                 </div>
               </div>
             )}

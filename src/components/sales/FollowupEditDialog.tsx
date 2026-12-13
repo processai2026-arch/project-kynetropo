@@ -43,7 +43,7 @@ export function FollowupEditNote({
 }) {
   if (!followup.edited_at) return null;
   return (
-    <p className={cn("flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-500", className)}>
+    <p className={cn("flex items-start gap-1.5 text-xs text-warning-foreground phone-skin:text-amber-700 dark:phone-skin:text-amber-500", className)}>
       <PencilLine className="mt-0.5 h-3 w-3 shrink-0" />
       <span className="min-w-0">
         Edited{followup.edited_by_name ? ` by ${followup.edited_by_name}` : ""}

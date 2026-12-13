@@ -41,18 +41,12 @@ export function categoryIcon(category: string | null | undefined): LucideIcon {
 export const INCOME_ICON: Record<"project" | "amc" | "other", LucideIcon> = { project: Briefcase, amc: RefreshCcw, other: Gift };
 export const WalletIcon = Wallet;
 
-/** Ten colours that read on white and in dark mode: the circle's class and the chart's hex. */
+/** Shared by the tracker charts, legend and category icons. */
 const COLOURS = [
-  { bg: "bg-amber-400", hex: "#fbbf24" },
-  { bg: "bg-sky-500", hex: "#0ea5e9" },
-  { bg: "bg-rose-500", hex: "#f43f5e" },
-  { bg: "bg-emerald-500", hex: "#10b981" },
-  { bg: "bg-violet-500", hex: "#8b5cf6" },
-  { bg: "bg-orange-500", hex: "#f97316" },
-  { bg: "bg-teal-500", hex: "#14b8a6" },
-  { bg: "bg-pink-500", hex: "#ec4899" },
-  { bg: "bg-indigo-500", hex: "#6366f1" },
-  { bg: "bg-lime-500", hex: "#84cc16" },
+  "var(--chart-category-amber)", "var(--chart-category-sky)", "var(--chart-category-rose)",
+  "var(--chart-category-emerald)", "var(--chart-category-violet)", "var(--chart-category-orange)",
+  "var(--chart-category-teal)", "var(--chart-category-pink)", "var(--chart-category-indigo)",
+  "var(--chart-category-lime)",
 ] as const;
 
 /** The same category always gets the same colour. */

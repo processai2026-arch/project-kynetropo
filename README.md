@@ -12,25 +12,28 @@ The operations app at project.kynetropo.com: clients and projects, bugs and meet
 |---|---|
 | `api/` | PHP API. `index.php` boots it; each module's routes are in `api/routes/NN_<module>.php` |
 | `database/` | `NNN_*.sql` migrations and `migrate.php`. `legacy/` holds scripts that were run by hand |
-| `src/` | Web app. Pages in `src/pages/<module>/`, routes in `src/routes/<module>.tsx`, API calls in `src/lib/api/` |
+| `src/` | One web app. Module pages in `src/pages/`, route registry in `src/routes/`, API clients in `src/lib/api/` |
+| `src/components/` | Record layouts and workflows in `shared/`, primitives in `ui/`, feature components in module folders |
 | `public/` | Static files copied into every build (`.htaccess`, icons, manifest, service worker) |
-| `scripts/` | `build-release.mjs`, which packages a deployable `release/` |
-| `tests/` | `tests/parsers/`: invoice-parser scripts and their sample PDFs |
+| `scripts/` | Release packaging, API status smoke and PHP class resolution |
 | `docs/` | Architecture, deployment and project notes |
 
 ## Run locally
 
-Prerequisites: Node 20+, PHP 8.1+ (with `pdo_mysql`, `mbstring`, `openssl`), and a MySQL database.
+Use Node 20+ and PHP 8.1+ with `pdo_mysql`, `mbstring` and `openssl`. In a dedicated local checkout, use `.env.example` as a guide to configure the PHP API for a disposable MySQL or MariaDB database, such as `kynetropo_qa_test`. Load the prerequisite schema before running migrations. [Local database baseline](docs/DEPLOYMENT.md#fresh-database-baseline)
 
 ```bash
 npm install
-cp .env.example .env                                   # fill in DB_*, JWT_SECRET
-echo VITE_API_BASE_URL=http://127.0.0.1:8020/api > .env.local
-
-npm run db:migrate    # apply database/NNN_*.sql
-npm run api:serve     # API on http://127.0.0.1:8020/api
-npm run dev           # web app on http://localhost:5173
+php database/migrate.php --env-only  # export the local DB_* settings first
+npm run api:serve                   # http://127.0.0.1:8020/api
+npm run dev                         # http://localhost:5173
 ```
+
+Set `VITE_API_BASE_URL=http://127.0.0.1:8020/api` for the Vite process. The API reads its own local checkout's configuration separately.
+
+## Shared UI
+
+Use `RecordListPage` with `ListShell` and `useClientList` for a register, or `ListCard` for a custom table. Pair `RecordDetailPage` with `RecordProfileHeader` and use `RecordFormPage` with `FormSectionCard` for full-page forms. Reuse `Field` and `SavingButton` in short dialogs. Use `NativeSelect` for pickers, its chips variant for short fixed choices, and `ComboboxWithAdd` to open the related record's shared form. Use `EmptyState` in desktop lists for empty results, filtered results and load errors. [Architecture](docs/ARCHITECTURE.md#shared-ui)
 
 ## Checks
 
@@ -39,6 +42,8 @@ npm run typecheck
 npm test
 npm run lint
 npm run build
+php scripts/verify-classes.php
+php -l api/path/to/changed-file.php  # repeat for every changed PHP file
 ```
 
 ## Deploy

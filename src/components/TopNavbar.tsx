@@ -196,7 +196,7 @@ export function TopNavbar() {
                   const Icon = amc ? RefreshCcw : n.type === "order" ? ShoppingCart : MessageSquare;
                   const body = <>
                     <div className="pt-0.5">
-                      <Icon className={cn("h-4 w-4", amc ? (n.urgent ? "text-red-600" : "text-amber-600") : n.type === "order" ? "text-primary" : "text-blue-500")} />
+                      <Icon className={cn("h-4 w-4", amc ? (n.urgent ? "text-danger-foreground" : "text-warning-foreground") : n.type === "order" ? "text-primary" : "text-info-foreground")} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm leading-snug text-card-foreground">{n.message}</p>

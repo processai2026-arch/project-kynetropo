@@ -1,15 +1,17 @@
+import { BusyLabel } from "@/components/ui/loader";
+import { usePending } from "@/hooks/usePending";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { Loader2, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiFetch } from "@/lib/api/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Panel } from "@/components/shared/Panel";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 
 const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -18,14 +20,12 @@ export default function Settings() {
   const { adminEmail, userName } = useAuth();
   const prefs = usePrefs();
 
+  const { run, pending } = usePending();
   const [profile, setProfile]   = useState({ name: userName ?? "", phone: "" });
-  const [savingProfile, setSavingProfile] = useState(false);
 
   const [business, setBusiness] = useState({ business_name: "", gstin: "" });
-  const [savingBusiness, setSavingBusiness] = useState(false);
 
   const [pwd, setPwd] = useState({ current_password: "", new_password: "", confirm_password: "" });
-  const [savingPwd, setSavingPwd] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -42,12 +42,12 @@ export default function Settings() {
 
   const handleSaveProfile = async () => {
     if (!profile.name.trim()) { toast.error("Name is required"); return; }
-    setSavingProfile(true);
     try {
-      await apiFetch("/admin/settings", { method: "PUT", body: JSON.stringify({ name: profile.name.trim(), phone: profile.phone.trim() }) });
-      toast.success("Profile updated");
+      await run("profile", async () => {
+        await apiFetch("/admin/settings", { method: "PUT", body: JSON.stringify({ name: profile.name.trim(), phone: profile.phone.trim() }) });
+        toast.success("Profile updated");
+      });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Failed to update profile"); }
-    finally        { setSavingProfile(false); }
   };
 
   const handleSaveBusiness = async () => {
@@ -55,31 +55,31 @@ export default function Settings() {
       toast.error("Invalid GSTIN format — should be 15 characters like 27AAPFU0939F1ZV");
       return;
     }
-    setSavingBusiness(true);
     try {
-      await apiFetch("/admin/settings", {
-        method: "PUT",
-        body: JSON.stringify({ business_name: business.business_name.trim(), gstin: business.gstin.trim() }),
+      await run("business", async () => {
+        await apiFetch("/admin/settings", {
+          method: "PUT",
+          body: JSON.stringify({ business_name: business.business_name.trim(), gstin: business.gstin.trim() }),
+        });
+        toast.success("Business info updated");
       });
-      toast.success("Business info updated");
     } catch (err) { toast.error(err instanceof Error ? err.message : "Failed to update business info"); }
-    finally        { setSavingBusiness(false); }
   };
 
   const handleUpdatePassword = async () => {
     if (!pwd.current_password)           { toast.error("Enter current password"); return; }
     if (pwd.new_password.length < 8)     { toast.error("New password must be at least 8 characters"); return; }
     if (pwd.new_password !== pwd.confirm_password) { toast.error("Passwords do not match"); return; }
-    setSavingPwd(true);
     try {
-      await apiFetch("/users/me/password", {
-        method: "PUT",
-        body: JSON.stringify({ current_password: pwd.current_password, new_password: pwd.new_password }),
+      await run("password", async () => {
+        await apiFetch("/users/me/password", {
+          method: "PUT",
+          body: JSON.stringify({ current_password: pwd.current_password, new_password: pwd.new_password }),
+        });
+        toast.success("Password updated");
+        setPwd({ current_password: "", new_password: "", confirm_password: "" });
       });
-      toast.success("Password updated");
-      setPwd({ current_password: "", new_password: "", confirm_password: "" });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Failed to update password. Check current password is correct."); }
-    finally        { setSavingPwd(false); }
   };
 
   return (
@@ -104,9 +104,8 @@ export default function Settings() {
               <Label htmlFor="phone">Phone</Label>
               <Input id="phone" value={profile.phone} onChange={e => setProfile(p => ({ ...p, phone: e.target.value }))} placeholder="9876543210" />
             </div>
-            <Button size="sm" onClick={handleSaveProfile} disabled={savingProfile}>
-              {savingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-              Save Profile
+            <Button size="sm" onClick={handleSaveProfile} disabled={pending("profile")}>
+              <BusyLabel busy={pending("profile")}>Save Profile</BusyLabel>
             </Button>
           </div>
         </Panel>
@@ -128,9 +127,8 @@ export default function Settings() {
               />
               <p className="text-xs text-muted-foreground">15-character GST Identification Number</p>
             </div>
-            <Button size="sm" onClick={handleSaveBusiness} disabled={savingBusiness}>
-              {savingBusiness && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-              Save Business Info
+            <Button size="sm" onClick={handleSaveBusiness} disabled={pending("business")}>
+              <BusyLabel busy={pending("business")}>Save Business Info</BusyLabel>
             </Button>
           </div>
         </Panel>
@@ -150,9 +148,8 @@ export default function Settings() {
               <Label htmlFor="conf-pwd">Confirm New Password</Label>
               <Input id="conf-pwd" type="password" value={pwd.confirm_password} onChange={e => setPwd(p => ({ ...p, confirm_password: e.target.value }))} />
             </div>
-            <Button size="sm" onClick={handleUpdatePassword} disabled={savingPwd}>
-              {savingPwd && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-              Update Password
+            <Button size="sm" onClick={handleUpdatePassword} disabled={pending("password")}>
+              <BusyLabel busy={pending("password")}>Update Password</BusyLabel>
             </Button>
           </div>
         </Panel>

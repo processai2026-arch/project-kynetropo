@@ -8,13 +8,14 @@ import { Empty, Loading, usePhoneApp } from "@/components/phone/PhoneKit";
 import { useSalesOnly } from "@/hooks/useSalesOnly";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { opsFinanceApi } from "@/lib/api/ops";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 import type { OpsExpense, OpsOtherIncome, OpsPayment } from "@/types/ops";
 import { categoryLabel, timeLabel } from "./components/ExpenseBits";
 import { moneyByMonth, totalOf, useMoney, type MoneyMonth } from "./components/MoneyBits";
+import { LoadError } from "@/components/shared/LoadError";
 import { categoryColour, categoryIcon, INCOME_ICON } from "./components/MoneyLook";
 
 /*
@@ -82,9 +83,9 @@ function entriesOf(payments: OpsPayment[], expenses: OpsExpense[], other: OpsOth
 /** The round coloured icon at the start of a line. */
 function EntryIcon({ entry, size = "md" }: { entry: Entry; size?: "md" | "lg" }) {
   const Icon = entry.kind === "expense" ? categoryIcon(entry.group) : INCOME_ICON[entry.kind === "amc" ? "amc" : entry.kind === "other" ? "other" : "project"];
-  const bg = entry.kind === "expense" ? categoryColour(entry.group).bg : "bg-emerald-500";
+  const bg = entry.kind === "expense" ? categoryColour(entry.group) : "var(--chart-category-emerald)";
   return (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-full text-white", bg, size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full text-white", size === "lg" ? "h-14 w-14" : "h-11 w-11")} style={{ backgroundColor: bg }}>
       <Icon className={size === "lg" ? "h-7 w-7" : "h-5 w-5"} />
     </span>
   );
@@ -101,7 +102,7 @@ export default function MoneyTracker() {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState<Entry | null>(null);
-  const { payments, expenses, other, loading, reload } = useMoney();
+  const { payments, expenses, other, loading, error, reload } = useMoney();
 
   const location = useLocation();
   const { goBack } = useGoBack();
@@ -170,7 +171,7 @@ export default function MoneyTracker() {
             {searching ? <X className="h-6 w-6" /> : <Search className="h-6 w-6" />}
           </button>}
         </div>
-        {tab === "reports" ? (
+        {error ? null : tab === "reports" ? (
           // The balance screen, as Money Manager shows it: the total balance, then what went out and came in.
           <div className="px-2 text-center">
             <p className="text-sm opacity-90">Total balance</p>
@@ -217,7 +218,7 @@ export default function MoneyTracker() {
           if (Math.abs(dx) > 70 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1);
         }}
       >
-        {loading ? <Loading /> : tab === "charts" ? (
+        {error ? <LoadError message={error} retry={reload} /> : loading ? <Loading /> : tab === "charts" ? (
           <Charts entries={entries} months={months} month={month} kind={kind} onMonth={(m) => set({ month: m })} onKind={(k) => set({ kind: k === "income" ? "income" : null })} />
         ) : tab === "reports" ? (
           <MonthTable months={months} onMonth={(m) => openTab("records", { month: m })} />
@@ -230,7 +231,7 @@ export default function MoneyTracker() {
         )}
       </div>
 
-      <IncomeSheet entry={open} onClose={() => setOpen(null)} onDeleted={() => { setOpen(null); void reload(); }} />
+      <IncomeSheet entry={open} onClose={() => setOpen(null)} onDeleted={() => setOpen(null)} />
       <BottomBar tab={tab} onTab={(t) => openTab(t)} addTo={`/sales/money/add${month !== ALL && month !== thisMonth() ? `?date=${month}-01` : ""}`} />
     </SalesLayout>
   );
@@ -367,11 +368,11 @@ function Charts({ entries, months, month, kind, onMonth, onKind }: {
       {rows.length === 0 ? <Empty icon={PieChart} text={kind === "expenses" ? "Nothing spent in this period" : "No income in this period"} /> : (
         <>
           <div className="flex items-center gap-4 rounded-2xl border bg-card p-4">
-            <Donut parts={rows.map(([g, v]) => ({ value: v, colour: colour(g).hex }))} label={amt(total)} />
+            <Donut parts={rows.map(([g, v]) => ({ value: v, colour: colour(g) }))} label={amt(total)} />
             <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
               {rows.slice(0, 5).map(([g, v]) => (
                 <li key={g} className="flex items-center gap-2">
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: colour(g).hex }} />
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: colour(g) }} />
                   <span className="min-w-0 flex-1 truncate">{g}</span>
                   <span className="tabular-nums text-muted-foreground">{((v / total) * 100).toFixed(1)}%</span>
                 </li>
@@ -385,14 +386,14 @@ function Charts({ entries, months, month, kind, onMonth, onKind }: {
               const pct = (v / total) * 100;
               const body = (
                 <>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white" style={{ background: colour(g).hex }}><Icon className="h-5 w-5" /></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white" style={{ background: colour(g) }}><Icon className="h-5 w-5" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
                       <p className="min-w-0 flex-1 truncate text-base text-foreground">{g}</p>
                       <span className="shrink-0 font-medium tabular-nums">{amt(v)}</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full" style={{ width: `${Math.max(2, pct)}%`, background: colour(g).hex }} /></div>
+                      <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full" style={{ width: `${Math.max(2, pct)}%`, background: colour(g) }} /></div>
                       <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{pct.toFixed(1)}%</span>
                     </div>
                   </div>

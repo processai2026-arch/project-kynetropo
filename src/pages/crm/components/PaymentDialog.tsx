@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState } from "react";
-import { ActionDialog } from "@/components/ActionDialog";
-import { Field, NativeSelect } from "@/components/Field";
+import { ActionDialog } from "@/components/shared/ActionDialog";
+import { Field, NativeSelect } from "@/components/shared/Field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
@@ -48,7 +48,7 @@ export function PaymentDialog({
   projects: ProjectRef[];
   /** Set to edit this payment; leave out to record a new one. */
   payment?: OpsPayment | null;
-  onSaved: () => void;
+  onSaved?: () => void;
 }) {
   const { userName } = useAuth();
   const [form, setForm] = useState({ amount: "", payment_date: todayIso(), type: "advance", mode: "bank_transfer", reference: "", notes: "" });
@@ -96,7 +96,7 @@ export function PaymentDialog({
         if (!project) return;
         if (payment) await opsFinanceApi.updatePayment(payment.id, body);
         else await opsFinanceApi.addPayment({ ...body, client_id: project.client_id, project_id: project.id, recorded_by: userName ?? "" });
-        onSaved();
+        onSaved?.();
       }}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

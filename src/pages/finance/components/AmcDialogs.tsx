@@ -1,13 +1,14 @@
+import { STATUS_TONES } from "@/lib/statusTones";
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState, type ReactNode } from "react";
-import { ActionDialog } from "@/components/ActionDialog";
-import { Field, NativeSelect } from "@/components/Field";
+import { ActionDialog } from "@/components/shared/ActionDialog";
+import { Field, NativeSelect } from "@/components/shared/Field";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { opsAmcApi } from "@/lib/api/ops";
-import { formatDate, parseDate, toIsoDate, todayIso } from "@/lib/format";
+import { dash, formatDate, parseDate, toIsoDate, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AmcUserPlan, OpsAmcPlan, OpsAmcPlanBody, OpsAmcRecord } from "@/types/ops";
 import { Download, ExternalLink, Plus, X } from "lucide-react";
@@ -24,9 +25,9 @@ export function yearAfter(iso: string): string {
 }
 
 export const AMC_STATUS_STYLES: Record<string, string> = {
-  active:  "bg-emerald-50 text-emerald-700 border-emerald-200",
-  due:     "bg-amber-50 text-amber-600 border-amber-200",
-  overdue: "bg-red-50 text-red-600 border-red-200",
+  active:  STATUS_TONES.success,
+  due:     STATUS_TONES.warning,
+  overdue: STATUS_TONES.danger,
 };
 
 export function AmcStatusBadge({ status }: { status: string }) {
@@ -36,9 +37,9 @@ export function AmcStatusBadge({ status }: { status: string }) {
 
 /** Where the current year stands: the free first year, paid, or not paid yet. */
 export function AmcYearBadge({ amc }: { amc: OpsAmcRecord }) {
-  if (!amc.term_paid) return <Badge className="border bg-red-50 text-red-600 border-red-200">Not paid</Badge>;
-  if (amc.in_free_year) return <Badge className="border bg-sky-50 text-sky-700 border-sky-200">1st year free</Badge>;
-  return <Badge className="border bg-emerald-50 text-emerald-700 border-emerald-200">Paid</Badge>;
+  if (!amc.term_paid) return <Badge className="border bg-danger-surface text-danger-foreground border-danger-border">Not paid</Badge>;
+  if (amc.in_free_year) return <Badge className="border bg-brand-surface text-brand-foreground border-brand-border">1st year free</Badge>;
+  return <Badge className="border bg-success-surface text-success-foreground border-success-border">Paid</Badge>;
 }
 
 /** "From 2nd year" / "From 1st year". */
@@ -47,9 +48,9 @@ export const amcPlanLabel = (amc: Pick<OpsAmcRecord, "first_year_free">) => amc.
 /** "In 12 days", "Today", "5 days overdue". */
 export function dueText(days: number | null): ReactNode {
   if (days == null) return "—";
-  if (days < 0) return <span className="text-red-600 font-medium">{Math.abs(days)}d overdue</span>;
-  if (days === 0) return <span className="text-amber-600 font-medium">Today</span>;
-  return <span className={days <= 30 ? "text-amber-600" : "text-muted-foreground"}>in {days}d</span>;
+  if (days < 0) return <span className="text-danger-foreground font-medium">{Math.abs(days)}d overdue</span>;
+  if (days === 0) return <span className="text-warning-foreground font-medium">Today</span>;
+  return <span className={days <= 30 ? "text-warning-foreground" : "text-muted-foreground"}>in {days}d</span>;
 }
 
 /** Buttons that act as one choice, for the AMC questions. */
@@ -582,7 +583,7 @@ export function AmcPriceParts({ amc, className }: { amc: OpsAmcRecord; className
       {users.map((u) => (
         <span key={u.category}> · {u.category} {u.users}/{u.included}{u.extra > 0 ? ` +${rupees(u.extra)}` : ""}</span>
       ))}
-      {amc.storage_gb ? <> · {amc.storage_used_gb ?? "?"}/{amc.storage_gb} GB{b.storage > 0 ? ` +${rupees(b.storage)}` : ""}</> : null}
+      {amc.storage_gb ? <> · {dash(amc.storage_used_gb)}/{amc.storage_gb} GB{b.storage > 0 ? ` +${rupees(b.storage)}` : ""}</> : null}
     </span>
   );
 }

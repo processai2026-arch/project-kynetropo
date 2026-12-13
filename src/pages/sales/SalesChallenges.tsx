@@ -1,3 +1,4 @@
+import { SectionLoader } from "@/components/ui/loader";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Trophy } from "lucide-react";
@@ -14,8 +15,8 @@ import { salesChallengesApi } from "@/lib/api/sales";
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { useTeamMembers, namesakeHint } from "@/hooks/useTeamMembers";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordListPage } from "@/components/RecordListPage";
-import { PageHeader } from "@/components/PageHeader";
+import { RecordListPage } from "@/components/shared/RecordListPage";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { ChallengeStatusBadge, formatDateTime } from "@/components/sales/SalesBits";
 import { ChallengeTimer } from "@/components/sales/ChallengeTimer";
 import type { ChallengeCounts, ChallengeStatus, SalesChallenge } from "@/types/sales";
@@ -160,7 +161,7 @@ export default function SalesChallenges() {
             <div className="space-y-2">
               <Label>Challenging who?</Label>
               {people.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Loading people…</p>
+                <><p className="text-xs text-muted-foreground hidden phone-skin:block">Loading people…</p><SectionLoader className="min-h-10 py-0 phone-skin:hidden" /></>
               ) : (
                 <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border p-2">
                   {people.map((p) => (

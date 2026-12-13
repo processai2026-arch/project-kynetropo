@@ -78,7 +78,7 @@
 .record-form [data-input-icon] > input,
 .record-form [data-input-icon] > div > input { padding-left: 2.45rem; }
 
-/* Section cards inside a form (SectionCard) take the same card treatment. */
+/* Content panels inside a form take the same card treatment. */
 .record-form [data-panel] { border-radius: 0.875rem; box-shadow: 0 1px 2px rgb(15 23 42 / 0.025); }
 .record-form [data-panel-head] { border-bottom: 0; padding-bottom: 0; }
 .record-form [data-panel-head] h2 { font-size: 1rem; font-weight: 650; }

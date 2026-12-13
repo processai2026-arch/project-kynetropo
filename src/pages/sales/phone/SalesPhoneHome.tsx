@@ -8,6 +8,7 @@ import { Avatar, Count, Empty, HeroAvatar, HeroBar, List, Pill, Row, greeting, s
 import { humanise } from "@/components/sales/SalesBits";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { moneyByMonth, PhoneMoneyCards, totalOf, useMoney } from "@/pages/finance/components/MoneyBits";
+import { LoadError } from "@/components/shared/LoadError";
 import type { LeadTemperature, SalesDashboard, SalesFollowup } from "@/types/sales";
 import { cn } from "@/lib/utils";
 
@@ -84,16 +85,17 @@ const rupees = (n: number) => (n < 0 ? "−₹" : "₹") + Math.abs(Math.round(n
 
 /** The company's money: income, expenses and balance to date, this month, and adding an expense. */
 function MoneyList() {
-  const { payments, expenses, other, loading } = useMoney();
+  const { payments, expenses, other, loading, error, reload } = useMoney();
   const months = useMemo(() => moneyByMonth(payments, expenses, other), [payments, expenses, other]);
   const all = totalOf(months);
   const now = months.find((m) => m.month === new Date().toISOString().slice(0, 7));
   return (
     <List title="Money" right={<Link to="/sales/money" className="text-xs font-semibold text-primary">Money Tracker</Link>}>
-      <div className="px-4 py-3"><PhoneMoneyCards income={all.income} spent={all.spent} loading={loading} /></div>
+      <div className="px-4 py-3">{error ? <LoadError message={error} retry={reload} />
+        : <PhoneMoneyCards income={all.income} spent={all.spent} loading={loading} />}</div>
       <Row to="/sales/money" avatar={<Avatar icon={Receipt} tone="danger" />} title="This month"
-        sub={loading ? "…" : `In ${rupees(now?.income ?? 0)} · Out ${rupees(now?.spent ?? 0)}`}
-        meta={loading ? undefined : <span className={cn("font-semibold", (now?.profit ?? 0) >= 0 ? "text-emerald-700" : "text-red-600")}>{rupees(now?.profit ?? 0)}</span>} />
+        sub={error ? undefined : loading ? "…" : `In ${rupees(now?.income ?? 0)} · Out ${rupees(now?.spent ?? 0)}`}
+        meta={loading || error ? undefined : <span className={cn("font-semibold", (now?.profit ?? 0) >= 0 ? "text-emerald-700" : "text-red-600")}>{rupees(now?.profit ?? 0)}</span>} />
       <Row to="/sales/money/add" avatar={<Avatar icon={Plus} tone="primary" />} title="Add an expense or income" sub="Tap a category, then the amount" />
     </List>
   );

@@ -17,10 +17,10 @@ import { salesCallsApi, salesFollowupsApi, salesLeadsApi, salesMeetingsApi } fro
 import { useSalesAccess } from "@/hooks/useSalesAccess";
 import { PersonSelect, QuickDates } from "@/components/sales/FollowupBits";
 import { SalesLayout } from "@/components/sales/SalesLayout";
-import { RecordDetailPage } from "@/components/RecordDetailPage";
+import { RecordDetailPage } from "@/components/shared/RecordDetailPage";
 import { LogCallDialog } from "@/components/sales/LogCallDialog";
 import { MeetingFormDialog, MeetingOutcomeDialog } from "@/components/sales/MeetingDialogs";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import {
   FollowupEditDialog,
   FollowupEditNote,
@@ -37,16 +37,16 @@ import type {
   CommentEntityType, LeadTemperature, SalesFollowup, SalesMeeting,
   SalesLeadDetail as LeadDetail,
 } from "@/types/sales";
-import { RecordProfileHeader } from "@/components/RecordProfileHeader";
+import { RecordProfileHeader } from "@/components/shared/RecordProfileHeader";
 import { ActionBar, Avatar, BarButton, Block, List, Loading, Pill, Row, TopBar, shortDate, usePhoneApp, type Tone } from "@/components/phone/PhoneKit";
 import { TempPill, dueAt } from "./phone/SalesPhoneHome";
 import { PhonePipeline, PhoneQuotation, QuotationCard, quotationSummary } from "@/components/sales/QuotationRounds";
 import { CLIENT_STAGES } from "@/pages/crm/components/crm";
-import type { ProfileFact } from "@/components/RecordProfileHeader";
-import { DetailStats } from "@/components/DetailStats";
-import { StatCard } from "@/components/StatCard";
-import { DetailTimeline } from "@/components/DetailTimeline";
-import type { TimelineItem } from "@/components/DetailTimeline";
+import type { ProfileFact } from "@/components/shared/RecordProfileHeader";
+import { DetailStats } from "@/components/shared/DetailStats";
+import { StatCard } from "@/components/shared/StatCard";
+import { DetailTimeline } from "@/components/shared/DetailTimeline";
+import type { TimelineItem } from "@/components/shared/DetailTimeline";
 import { cn } from "@/lib/utils";
 import { useClientLink } from "@/hooks/useSalesOnly";
 
@@ -97,7 +97,7 @@ function QuickAction({ icon: Icon, label, href, onClick }: { icon: LucideIcon; l
 /** A round icon button at the end of a phone row. */
 function RowButton({ icon: Icon, label, onClick, href, tone = "primary" }: { icon: LucideIcon; label: string; onClick?: () => void; href?: string; tone?: "primary" | "success" | "muted" }) {
   const cls = cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-    tone === "success" ? "bg-emerald-500/10 text-emerald-700 active:bg-emerald-500/20"
+    tone === "success" ? "bg-success-foreground/10 phone-skin:bg-emerald-500/10 text-success-foreground phone-skin:text-emerald-700 active:bg-success-foreground/20 phone-skin:active:bg-emerald-500/20"
       : tone === "muted" ? "bg-muted text-muted-foreground active:bg-muted/70"
       : "bg-primary/10 text-primary active:bg-primary/20");
   return href
@@ -631,10 +631,10 @@ export default function SalesLeadDetail() {
           ) : null}
 
           {lead.status === "converted" && (
-            <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
-              <p className="flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Customer since {formatDate(lead.converted_at)}</p>
+            <section className="rounded-2xl border border-success-border phone-skin:border-emerald-200 bg-success-surface phone-skin:bg-emerald-50 p-4 text-sm dark:phone-skin:border-emerald-900 dark:phone-skin:bg-emerald-950/40">
+              <p className="flex items-center gap-1.5 font-medium text-success-foreground phone-skin:text-emerald-800 dark:phone-skin:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Customer since {formatDate(lead.converted_at)}</p>
               {lead.converted_client_id && (
-                <Link to={clientLink(lead.converted_client_id)} className="mt-1 inline-block text-xs font-medium text-emerald-800 underline dark:text-emerald-300">
+                <Link to={clientLink(lead.converted_client_id)} className="mt-1 inline-block text-xs font-medium text-success-foreground phone-skin:text-emerald-800 underline dark:phone-skin:text-emerald-300">
                   Open the customer record
                 </Link>
               )}
@@ -836,19 +836,19 @@ export default function SalesLeadDetail() {
       {lead.notes && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{lead.notes}</p>}
 
       {lead.status === "converted" && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
-          <p className="font-medium text-emerald-800">Converted to Customer</p>
-          <p className="text-emerald-700">Conversion date: {formatDate(lead.converted_at)}</p>
+        <div className="rounded-xl border border-success-border phone-skin:border-emerald-200 bg-success-surface phone-skin:bg-emerald-50 p-3 text-sm">
+          <p className="font-medium text-success-foreground phone-skin:text-emerald-800">Converted to Customer</p>
+          <p className="text-success-foreground phone-skin:text-emerald-700">Conversion date: {formatDate(lead.converted_at)}</p>
           {lead.converted_client_id && (
             <Link
               to={clientLink(lead.converted_client_id)}
-              className="mt-1 inline-block text-xs font-medium text-emerald-800 underline"
+              className="mt-1 inline-block text-xs font-medium text-success-foreground phone-skin:text-emerald-800 underline"
             >
               Open customer record #{lead.converted_client_id} in the project system
             </Link>
           )}
           {can("sales.leads.convert") && (
-            <p className="mt-2 text-xs text-emerald-700">
+            <p className="mt-2 text-xs text-success-foreground phone-skin:text-emerald-700">
               Converted by mistake? "Undo Convert" returns the lead to onboarding and removes the
               customer record it created — unless that customer already existed or has work
               attached to it by now.

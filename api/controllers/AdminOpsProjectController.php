@@ -93,7 +93,7 @@ class AdminOpsProjectController
         $data['stage_history'] = $stageHistory;
         $data['bugs']          = $bugs;
         $data['meetings']      = $meetings;
-        $data['payments']      = $payments;
+        $data['payments']      = array_map([OpsPayment::class, 'format'], $payments);
         $data['activity_log']  = $activityLog;
         $data['notes']         = $notes;
 
@@ -196,6 +196,48 @@ class AdminOpsProjectController
             $amc = OpsAmc::normalise($body['amc'], $currentAmc ?: null);
         }
 
+        $recalcFinance = isset($body['quoted']) || isset($body['received']);
+        $db = $recalcFinance ? Database::getInstance() : null;
+        try {
+            if ($db) {
+                $db->beginTransaction();
+                $project = Database::fetch(
+                    'SELECT * FROM ops_projects WHERE id = ? AND tenant_id = ? FOR UPDATE',
+                    [$id, $tenantId]
+                ) ?? throw new AppException('Project not found', 404);
+            }
+            $this->saveProjectDetails($project, $tenantId, $body, $recalcFinance);
+            $db?->commit();
+        } catch (Throwable $e) {
+            if ($db?->inTransaction()) $db->rollBack();
+            if ($e instanceof AppException) Response::error($e->getMessage(), $e->getCode());
+            throw $e;
+        }
+
+        if ($amc) {
+            $fresh = Database::fetch('SELECT id, client_id, name FROM ops_projects WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
+            Database::beginTransaction();
+            try {
+                OpsAmc::saveForProject($tenantId, $fresh, $amc, trim((string)($body['updated_by'] ?? '')));
+                Database::commit();
+            } catch (\Throwable $e) {
+                Database::rollBack();
+                throw $e;
+            }
+        }
+
+        $row = Database::fetch(
+            "SELECT p.*, c.name AS client_name, c.client_code FROM ops_projects p
+             JOIN ops_clients c ON c.id = p.client_id
+             WHERE p.id = ? LIMIT 1",
+            [$id]
+        );
+        Response::success($this->format($row));
+    }
+
+    private function saveProjectDetails(array $project, int $tenantId, array $body, bool $recalcFinance): void
+    {
+        $id = (int)$project['id'];
         $updates = [];
         foreach (['name','owner','stage','current_work','next_action','founder_note','blocker','next_collection_trigger'] as $f) {
             if (isset($body[$f])) $updates[$f] = trim((string)$body[$f]);
@@ -203,7 +245,6 @@ class AdminOpsProjectController
         foreach (['start_date','deadline','next_deadline','collection_target_date','current_work_due','next_action_due'] as $f) {
             if (array_key_exists($f, $body)) $updates[$f] = $body[$f] ?: null;
         }
-        $recalcFinance = isset($body['quoted']) || isset($body['received']);
         if ($recalcFinance) {
             $newQuoted   = isset($body['quoted'])   ? (float)$body['quoted']   : (float)$project['quoted'];
             $newReceived = isset($body['received'])  ? (float)$body['received'] : (float)$project['received'];
@@ -226,15 +267,11 @@ class AdminOpsProjectController
         if (isset($body['priority']) && in_array($body['priority'], ['low','medium','high','critical']))         $updates['priority'] = $body['priority'];
         if (isset($body['payment_status']) && in_array($body['payment_status'], ['pending','partial','paid','overdue'])) $updates['payment_status'] = $body['payment_status'];
         if (array_key_exists('project_code', $body) && strtoupper(trim((string)$body['project_code'])) !== (string)($project['project_code'] ?? '')) {
-            try {
-                $updates['project_code'] = OpsCodes::accept($tenantId, OpsCodes::PROJECT, $body['project_code'], $id);
-            } catch (AppException $e) {
-                Response::error($e->getMessage(), $e->getCode());
-            }
+            $updates['project_code'] = OpsCodes::accept($tenantId, OpsCodes::PROJECT, $body['project_code'], $id);
         }
         if (isset($body['client_id']) && (int)$body['client_id'] !== (int)$project['client_id']) {
             Database::fetch('SELECT id FROM ops_clients WHERE id = ? AND tenant_id = ? LIMIT 1', [(int)$body['client_id'], $tenantId])
-                ?: Response::error('Client not found', 404);
+                ?? throw new AppException('Client not found', 404);
             $updates['client_id'] = (int)$body['client_id'];
         }
 
@@ -330,26 +367,6 @@ class AdminOpsProjectController
                 'done_by'     => $savedBy,
             ]);
         }
-
-        if ($amc) {
-            $fresh = Database::fetch('SELECT id, client_id, name FROM ops_projects WHERE id = ? AND tenant_id = ? LIMIT 1', [$id, $tenantId]);
-            Database::beginTransaction();
-            try {
-                OpsAmc::saveForProject($tenantId, $fresh, $amc, trim((string)($body['updated_by'] ?? '')));
-                Database::commit();
-            } catch (\Throwable $e) {
-                Database::rollBack();
-                throw $e;
-            }
-        }
-
-        $row = Database::fetch(
-            "SELECT p.*, c.name AS client_name, c.client_code FROM ops_projects p
-             JOIN ops_clients c ON c.id = p.client_id
-             WHERE p.id = ? LIMIT 1",
-            [$id]
-        );
-        Response::success($this->format($row));
     }
 
     public function destroy(Request $request): void
